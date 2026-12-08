@@ -40,3 +40,6 @@ AGENTS.md
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Allow the documented example env file
+!.env.example

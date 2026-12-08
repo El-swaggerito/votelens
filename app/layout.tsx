@@ -13,8 +13,9 @@ const publicSans = Public_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Votelens",
-  description: "Civic analytics with a design system built for monumental clarity.",
+  title: "VoteLens",
+  description:
+    "An independent civic project: get ready for Nigeria's 2027 elections, then check that your polling unit's result reached INEC intact.",
 };
 
 export default function RootLayout({

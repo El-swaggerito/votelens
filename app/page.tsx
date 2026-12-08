@@ -2,14 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import {
-  clearStoredSession,
-  getInitials,
-  getStoredSession,
-  type LocalSession,
-} from "../lib/local-auth";
+import { motion } from "framer-motion";
 import { Navbar } from "../components/layout/Navbar";
 import { Footer } from "../components/layout/Footer";
 
@@ -33,32 +26,27 @@ const staggerContainer = {
 
 const featureCards = [
   {
-    title: "Civic Dashboard",
+    title: "Your Election Calendar",
     description:
-      "Your personalized command center for upcoming elections, verified candidate profiles, and local engagement opportunities.",
+      "Your personal view of upcoming elections, the offices on your ballot, and what to do before each date.",
     accent: "DA",
     className: "md:col-span-4 lg:col-span-3 bg-surface-container-lowest",
     bodyClassName: "text-on-surface",
-    footer: (
-      <div className="mt-6 flex items-center justify-between rounded-[1rem] bg-surface-container-low px-4 py-4">
-        <span className="text-sm font-medium">Electoral Readiness</span>
-        <span className="rounded-md bg-tertiary-container px-3 py-1 text-xs font-bold text-on-tertiary-container">
-          READY
-        </span>
-      </div>
-    ),
   },
   {
     title: "PVC Status Tracker",
     description:
-      "Real-time integration with national databases to track your card&apos;s journey from registration to collection.",
+      "Step-by-step guidance and direct links to INEC's official portal to confirm your registration and PVC status.",
     accent: "ID",
     className: "md:col-span-2 lg:col-span-3 bg-primary text-on-primary",
     bodyClassName: "text-on-primary",
     footer: (
-      <button className="mt-8 rounded-full bg-on-primary px-6 py-2 text-sm font-bold text-primary">
+      <Link
+        href="/follow"
+        className="mt-8 inline-block rounded-full bg-on-primary px-6 py-2 text-sm font-bold text-primary"
+      >
         Check Status
-      </button>
+      </Link>
     ),
   },
   {
@@ -72,16 +60,16 @@ const featureCards = [
   {
     title: "Polling Unit Finder",
     description:
-      "Precise GPS mapping to your registered polling unit with live transit estimates and peak hour alerts.",
+      "Enter your polling unit code once to see the ward and LGA it collates into and what is on your ballot.",
     accent: "PU",
     className: "md:col-span-3 lg:col-span-2 bg-surface-container-lowest",
     bodyClassName: "text-on-surface-variant",
   },
   {
-    title: "Vote History",
+    title: "Follow My Vote",
     description:
-      "Maintain a secure, encrypted record of your democratic participation and engagement milestones.",
-    accent: "VH",
+      "After the count, check that your polling unit's result on INEC's IReV portal matches the sheet posted at your unit.",
+    accent: "FV",
     className: "md:col-span-6 lg:col-span-2 bg-surface-container-lowest",
     bodyClassName: "text-on-surface-variant",
   },
@@ -89,66 +77,32 @@ const featureCards = [
 
 const trustPoints = [
   {
-    title: "End-to-End Encryption",
+    title: "Checkable, not just trusted",
     description:
-      "Your personal data and registration details are secured with bank-grade encryption protocols.",
-    accent: "SE",
+      "Every check shows its working and links to the official INEC record, so you can confirm it yourself.",
+    accent: "CK",
   },
   {
-    title: "Live Sync Engine",
+    title: "Minimal data",
     description:
-      "Real-time updates directly from national electoral servers ensuring you never have outdated information.",
-    accent: "LS",
+      "Follow My Vote works without an account. Your polling unit code stays in your browser unless you ask for reminders.",
+    accent: "MD",
   },
-];
-
-const aiPrompts = [
-  "What do I do if I lost my PVC?",
-  "How is a winner calculated in the Guber race?",
-  "Where is the nearest registration center?",
 ];
 
 export default function Home() {
-  const [session, setSession] = useState<LocalSession | null>(() =>
-    getStoredSession(),
-  );
-
-  function handleSignOut() {
-    clearStoredSession();
-    setSession(null);
-  }
-
   return (
     <div className="flex-1 bg-surface text-on-surface">
       <Navbar
         branding={{ name: "VoteLens" }}
         showSearch={false}
         rightContent={
-          session ? (
-            <motion.div 
-              initial={{ opacity: 0, x: 10 }}
-              animate={{ opacity: 1, x: 0 }}
-              className="flex items-center gap-2"
-            >
-              <div className="flex h-9 min-w-9 items-center justify-center rounded-full bg-primary px-2 text-xs font-bold tracking-[0.14em] text-on-primary">
-                {getInitials(session.fullName)}
-              </div>
-              <button
-                className="rounded-full bg-surface-container-low px-4 py-2 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-high"
-                onClick={handleSignOut}
-                type="button"
-              >
-                Sign out
-              </button>
-            </motion.div>
-          ) : (
-            <Link
-              className="rounded-full bg-surface-container-low px-4 py-2 text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
-              href="/register"
-            >
-              Sign in
-            </Link>
-          )
+          <Link
+            className="rounded-full bg-surface-container-low px-4 py-2 text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
+            href="/follow"
+          >
+            Follow My Vote
+          </Link>
         }
       />
       <main>
@@ -168,7 +122,7 @@ export default function Home() {
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-tertiary-container text-xs font-bold text-on-tertiary-container">
                   ✓
                 </span>
-                Official Civic Data Platform
+                Independent civic project
               </motion.div>
 
               <div className="space-y-6">
@@ -187,50 +141,29 @@ export default function Home() {
                   variants={fadeInUp}
                   className="max-w-xl text-base leading-relaxed text-on-surface-variant sm:text-lg sm:leading-8 lg:text-xl"
                 >
-                  Navigate the democratic landscape with architectural precision.
-                  VoteLens provides the verified data and tools you need to build
-                  Nigeria&apos;s future.
+                  Get ready for the 16 January elections, then check that your
+                  polling unit&apos;s result reached INEC intact. No account
+                  needed.
                 </motion.p>
-                {session ? (
-                  <motion.div variants={fadeInUp} className="space-y-4">
-                    <p className="text-sm font-semibold tracking-[0.14em] text-primary">
-                      Signed in locally as {session.fullName}
-                    </p>
-                    <Link
-                      href="/dashboard"
-                      className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-2 text-xs font-bold text-primary transition-colors hover:bg-primary/20"
-                    >
-                      Go to Dashboard →
-                    </Link>
-                  </motion.div>
-                ) : null}
               </div>
 
               <motion.div 
                 variants={fadeInUp}
                 className="flex flex-col w-full xs:flex-row xs:w-auto gap-4 pt-2"
               >
-                {session ? (
-                  <button
-                    className="primary-button flex items-center justify-center gap-2 px-8 py-4 text-lg font-bold w-full xs:w-auto"
-                    onClick={handleSignOut}
-                    type="button"
-                  >
-                    Sign Out
-                    <span aria-hidden>→</span>
-                  </button>
-                ) : (
-                  <Link
-                    className="primary-button flex items-center justify-center gap-2 px-8 py-4 text-lg font-bold w-full xs:w-auto"
-                    href="/register"
-                  >
-                    Register
-                    <span aria-hidden>→</span>
-                  </Link>
-                )}
-                <button className="ghost-button px-8 py-4 text-lg font-bold w-full xs:w-auto">
-                  How It Works
-                </button>
+                <Link
+                  className="primary-button flex items-center justify-center gap-2 px-8 py-4 text-lg font-bold w-full xs:w-auto"
+                  href="/follow"
+                >
+                  Follow your vote
+                  <span aria-hidden>→</span>
+                </Link>
+                <Link
+                  className="ghost-button px-8 py-4 text-center text-lg font-bold w-full xs:w-auto"
+                  href="/privacy"
+                >
+                  What we collect
+                </Link>
               </motion.div>
             </motion.div>
 
@@ -257,9 +190,11 @@ export default function Home() {
                 </motion.div>
                 <div className="grid grid-cols-1 xs:grid-cols-3 gap-3 sm:gap-4">
                   {[
-                    ["24M+", "Voters"],
-                    ["176K", "Units"],
-                    ["99%", "Verified"],
+                    // Sources: INEC (register of 103M+ after the 2025-26 CVR;
+                    // 176,846 polling units; 16 Jan 2027 presidential poll).
+                    ["103M+", "Registered voters"],
+                    ["176,846", "Polling units"],
+                    ["16 Jan", "Election day"],
                   ].map(([value, label], index) => (
                     <motion.div
                       key={label}
@@ -376,7 +311,7 @@ export default function Home() {
                       Data Integrity
                     </span>
                     <span className="text-[10px] sm:text-xs text-on-surface-variant">
-                      Validated via INEC Node
+                      Checked against IReV
                     </span>
                   </div>
                 </div>
@@ -394,9 +329,9 @@ export default function Home() {
                 Built on Pillars of <span className="text-primary">Truth</span>
               </h2>
               <p className="text-base sm:text-lg leading-relaxed sm:leading-8 text-on-surface-variant">
-                VoteLens isn&apos;t just an app; it&apos;s a foundation for trust.
-                Our systems are built using high-fidelity architectural principles
-                to ensure every byte of information is verified and actionable.
+                We don&apos;t ask you to take our word for it. VoteLens points you
+                to the official record at every step, and shows exactly how each
+                result check was worked out.
               </p>
 
               <div className="space-y-6 text-left">
@@ -427,155 +362,16 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="bg-on-background px-4 py-20 text-on-primary sm:px-8 lg:py-32">
-          <motion.div 
-            initial={{ opacity: 0, scale: 0.98 }}
-            whileInView={{ opacity: 1, scale: 1 }}
-            viewport={{ once: true }}
-            transition={{ duration: 1.2, ease: EASING }}
-            className="mx-auto max-w-[1600px] overflow-hidden rounded-[2rem] bg-[linear-gradient(135deg,rgb(25_28_29),rgb(20_24_24))] shadow-2xl"
-          >
-            <div
-              className="grid grid-cols-1 gap-12 p-6 sm:p-12 lg:grid-cols-2 lg:p-16 xl:p-24 relative"
-              style={{
-                backgroundImage:
-                  "linear-gradient(rgb(255 255 255 / 0.06), rgb(255 255 255 / 0.02)), url('https://lh3.googleusercontent.com/aida-public/AB6AXuA7pOwsVZUE-iOoFLPhpdqjrYzxvbY_w56rB2-C3yRZu4xCL8DEdI8joO17Wh1HOoiHqFSzmFgENRIFHqgDnXLm706vXA44bwPodBmtP8mHLQj7uJAJOIP7zfjvIJdymCm-7tQ_T9Gkyjw8nYIDDYv9wSB9TIfVWawTtY_0DMVXUAV5I47t54BCZFoGrGi9s2wCbNI7-8ZLks63Skob3iSm9ADc_DK2mU-z6QfrwzkanT8_OzOCfqDWo_Z9sY9UonbVgxmLX6QKpIw')",
-                backgroundPosition: "center",
-                backgroundSize: "cover",
-              }}
-            >
-              <div className="text-center lg:text-left relative z-10">
-                <motion.h2 
-                  initial={{ opacity: 0, y: 20 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.8, ease: EASING }}
-                  className="font-display text-3xl sm:text-4xl font-black tracking-[-0.04em] lg:text-5xl xl:text-6xl"
-                >
-                  Decipher the Law with AI
-                </motion.h2>
-                <motion.p 
-                  initial={{ opacity: 0, y: 20 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: 0.2, duration: 0.8, ease: EASING }}
-                  className="mt-6 sm:mt-8 max-w-xl text-base sm:text-lg leading-relaxed sm:leading-8 text-white/80 mx-auto lg:mx-0"
-                >
-                  Don&apos;t get lost in legal jargon. Our AI Assistant translates
-                  complex electoral acts into simple, actionable guidance tailored
-                  to your specific situation.
-                </motion.p>
-
-                <div className="mt-10 space-y-4 text-left max-w-lg mx-auto lg:mx-0">
-                  {aiPrompts.map((prompt, index) => (
-                    <motion.div
-                      key={prompt}
-                      initial={{ opacity: 0, x: -20 }}
-                      whileInView={{ opacity: 1, x: 0 }}
-                      viewport={{ once: true }}
-                      transition={{ delay: 0.4 + (index * 0.1), duration: 0.5, ease: EASING }}
-                      whileHover={{ x: 10, backgroundColor: "rgba(255, 255, 255, 0.15)" }}
-                      className="flex items-center gap-4 rounded-[1rem] border border-white/5 bg-white/10 p-4 backdrop-blur-sm cursor-default"
-                    >
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-xs sm:text-sm font-bold tracking-[0.12em] text-primary-fixed">
-                        AI
-                      </span>
-                      <span className="text-sm">{prompt}</span>
-                    </motion.div>
-                  ))}
-                </div>
-              </div>
-
-              <motion.div 
-                initial={{ opacity: 0, y: 40 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: 0.3, duration: 1, ease: EASING }}
-                className="rounded-[1.5rem] bg-surface-container-lowest p-6 sm:p-8 text-on-surface shadow-[0_24px_48px_rgb(0_0_0_/_0.24)] max-w-md mx-auto w-full lg:max-w-none lg:mx-0 relative z-10"
-              >
-                <div className="mb-8 flex items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary font-bold text-on-primary">
-                    AI
-                  </div>
-                  <div>
-                    <h4 className="font-display text-base sm:text-lg font-bold">CivicBot</h4>
-                    <span className="text-[10px] sm:text-xs font-bold text-primary">
-                      Online &amp; Ready
-                    </span>
-                  </div>
-                </div>
-
-                <div className="space-y-6">
-                  <motion.div 
-                    initial={{ opacity: 0, scale: 0.95, y: 10 }}
-                    whileInView={{ opacity: 1, scale: 1, y: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ delay: 0.8, duration: 0.5, ease: EASING }}
-                    className="flex gap-3"
-                  >
-                    <div className="max-w-[85%] rounded-[1rem] rounded-tl-none bg-surface-container-low p-4 text-sm leading-relaxed">
-                      Hello! I&apos;m your VoteLens Assistant. How can I help you
-                      navigate your civic duties today?
-                    </div>
-                  </motion.div>
-
-                  <motion.div 
-                    initial={{ opacity: 0, scale: 0.95, y: 10 }}
-                    whileInView={{ opacity: 1, scale: 1, y: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ delay: 1.2, duration: 0.5, ease: EASING }}
-                    className="flex flex-col items-end gap-3"
-                  >
-                    <div className="max-w-[85%] rounded-[1rem] rounded-tr-none bg-primary p-4 text-sm leading-relaxed text-on-primary shadow-lg">
-                      I need to know the deadline for voter transfer.
-                    </div>
-                  </motion.div>
-
-                  <motion.div 
-                    initial={{ opacity: 0, scale: 0.95, y: 10 }}
-                    whileInView={{ opacity: 1, scale: 1, y: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ delay: 1.6, duration: 0.5, ease: EASING }}
-                    className="flex gap-3"
-                  >
-                    <div className="max-w-[85%] rounded-[1rem] rounded-tl-none bg-surface-container-low p-4 text-sm leading-relaxed">
-                      The deadline for voter transfer for the next cycle is
-                      currently scheduled for October 15th. Would you like me to
-                      find your nearest center?
-                    </div>
-                  </motion.div>
-                </div>
-
-                <div className="mt-8 flex gap-2 border-t border-outline-variant/10 pt-6">
-                  <input
-                    className="flex-1 min-w-0 rounded-[0.75rem] bg-surface-container-low px-4 py-3 text-sm outline-none focus:outline-2 focus:outline-primary transition-all"
-                    placeholder="Type your question..."
-                    type="text"
-                  />
-                  <motion.button
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[0.75rem] bg-primary text-on-primary hover:brightness-110 shadow-md"
-                    type="button"
-                  >
-                    →
-                  </motion.button>
-                </div>
-              </motion.div>
-            </div>
-          </motion.div>
-        </section>
       </main>
 
       <Footer
         branding={{ name: "VoteLens", tagline: "Nigeria" }}
         links={[
-          { label: "Privacy Policy", href: "#" },
-          { label: "Terms of Service", href: "#" },
-          { label: "INEC Portal", href: "#", highlight: true },
-          { label: "Contact Us", href: "#" },
+          { label: "Follow My Vote", href: "/follow", highlight: true },
+          { label: "Privacy", href: "/privacy" },
+          { label: "INEC (official site)", href: "https://www.inecnigeria.org" },
         ]}
-        copyright="© 2024 VoteLens Nigeria. Curating Truth for the Electorate."
+        copyright="© 2026 VoteLens. Independent civic project, not affiliated with INEC."
       />
     </div>
   );
