@@ -6,7 +6,7 @@ import { parsePollingUnitCode } from "./pollingUnit";
  */
 
 /** Bump this whenever the consent wording on /follow or /privacy changes. */
-export const CONSENT_VERSION = "2026-12-07";
+export const CONSENT_VERSION = "2026-12-08";
 
 export type SubscriptionChannel = "whatsapp" | "email";
 

@@ -44,10 +44,19 @@ export default function PrivacyPage() {
             result figures you type stay in your own browser.
           </li>
           <li>
-            <strong>With reminders:</strong> your polling unit code, the WhatsApp number or email address you
-            give us, and when you agreed to this notice.
+            <strong>With reminders:</strong> your polling unit code, the email address you give us, and when you
+            agreed to this notice and confirmed it.
+          </li>
+          <li>
+            <strong>To stop abuse of the sign-up form:</strong> a one-way coded version of your IP address and
+            contact, which can&apos;t be turned back into either. It only counts sign-up attempts and is deleted
+            within 2 days.
           </li>
         </ul>
+        <p>
+          Reminders only start after you press the confirmation link we send you, so nobody can sign you up
+          without your knowledge.
+        </p>
         <p>We never ask for your VIN, your PVC, your date of birth, or how you voted.</p>
       </Section>
 
@@ -61,15 +70,16 @@ export default function PrivacyPage() {
 
       <Section title="Who handles it for us">
         <p>
-          The site is hosted on Vercel. Reminder sign-ups are stored in a Supabase database. Messages will be
-          sent through a WhatsApp or email provider, which we will name here before the first reminder goes out.
+          The site is hosted on Vercel. Reminder sign-ups are stored in a Supabase database. Emails are sent
+          through Resend. If we add WhatsApp reminders, we will name the provider here before any are sent.
         </p>
       </Section>
 
       <Section title="How long we keep it">
         <p>
-          We delete reminder contacts once the 2027 general elections are over, and no later than 30 June 2027,
-          or sooner if you ask.
+          If you don&apos;t confirm a sign-up, we delete it after 7 days. If you stop reminders with the link in
+          any message, we delete your contact straight away. Otherwise we delete reminder contacts once the 2027
+          general elections are over, and no later than 30 June 2027, or sooner if you ask.
         </p>
       </Section>
 

@@ -33,8 +33,8 @@ Next.js 16 (App Router), React 19, TypeScript strict, Tailwind v4 (design tokens
 `app/globals.css`), Jest via `next/jest`. No backend existed before Follow My Vote.
 
 - `npm run dev` · `npm run build` · `npm test` · `npm run lint` · `npx tsc --noEmit`
-- `npm run build` and the UI have NOT been run yet on a real machine (the previous session's
-  sandbox could not load Next's compiler). Run both first and fix anything that breaks.
+- Build, tests and `/follow` were checked locally on 8 Dec 2026. The SQL migrations have NOT been
+  run against a real Postgres yet: run them on a Supabase project and try a real sign-up first.
 
 ## What was built (uncommitted at handoff — review, then commit)
 
@@ -47,14 +47,23 @@ Next.js 16 (App Router), React 19, TypeScript strict, Tailwind v4 (design tokens
     `compareResultSheets` (unit poster vs IReV), `checkCollation` (announced vs sum of units,
     coverage-aware: lower-than-sum is always an error, higher-than-sum only a warning while units are missing)
   - `subscription.ts` sign-up validation (+234 E.164 numbers, email, explicit consent, `CONSENT_VERSION`)
-  - `subscriptionStore.ts` Supabase via PostgREST `fetch` (no client lib), server-only
+  - `subscriptionStore.ts` Supabase via PostgREST `fetch` (no client lib) and RPC functions, server-only
+  - Double opt-in: `signupService.ts` (sign-up -> confirmation email -> confirm; unsubscribe deletes
+    the row), `tokens.ts` (confirm tokens stored only as SHA-256; unsubscribe tokens = id + HMAC;
+    HMAC'd rate-limit keys), `followConfig.ts` (env -> available channels), `messages.ts`,
+    `emailSender.ts` (Resend), `server.ts` (wiring). Rate limits: 10/hour per IP, 3/day per contact.
+    WhatsApp is never offered until a WhatsApp Business sender exists.
   - `__tests__/` 60 tests, all passing
 - `app/follow/page.tsx` + `components/follow/*` — public no-login page: PU code entry, countdown,
   checklist (localStorage), result check tool with WhatsApp share, reminder sign-up.
   Deliberately no framer-motion here: mobile, slow data.
-- `app/api/follow/route.ts` — POST sign-up. Returns 503 until BOTH `lib/site.ts` operator
-  details are filled AND Supabase env vars are set. Never log contacts.
-- `supabase/migrations/20261207000000_follow_subscriptions.sql` — table with RLS on, no policies.
+- `app/api/follow/route.ts` (+ `confirm/`, `unsubscribe/`) — sign-up, confirm, unsubscribe. 503 until
+  `lib/site.ts` is filled AND every var in `.env.example` is set. Same 202 answer for new and
+  already-active contacts (no enumeration). Never log contacts.
+- `app/follow/confirm` and `app/follow/unsubscribe` — pages with a button that POSTs (mail scanners
+  open GET links), no-referrer + noindex.
+- `supabase/migrations/` — subscriptions table (RLS on, no policies), then double opt-in columns,
+  `follow_rate_limits`, and RPC functions with EXECUTE revoked from anon/authenticated.
 - `app/privacy/page.tsx` — draft privacy notice (NDPA 2023). Retention promise: delete contacts
   after the 2027 elections, by 30 June 2027 — owner to confirm.
 - `lib/site.ts` — operator name + contact email, **empty: owner must fill in**.
@@ -77,12 +86,15 @@ Next.js 16 (App Router), React 19, TypeScript strict, Tailwind v4 (design tokens
 
 1. Run build/tests/dev locally; check `/follow` on a phone-sized viewport; commit.
 2. Owner fills `lib/site.ts`; set up Supabase, run migration, set env vars on Vercel.
-3. Double opt-in for reminders (confirm via WhatsApp/email before storing as active) + rate limiting,
-   so no one can sign up someone else's number.
+3. ~~Double opt-in + rate limiting~~ done for email (8 Dec 2026). WhatsApp needs a Meta Business
+   sender implementing `MessageSender`, plus approved templates.
 4. Reminder sender: WhatsApp Business API or an email provider; scheduled jobs for calendar milestones.
-   Every message must say how to stop.
-5. Hide or fix legacy pages: `/dashboard/*` and the AI assistant are static mock-ups, and
-   `lib/local-auth.ts` stores passwords in plain text in localStorage. Don't show these to grant reviewers as-is.
+   Every message must say how to stop: use `createUnsubscribeToken(id)` for a
+   `/follow/unsubscribe?token=` link and a `List-Unsubscribe` header pointing at `/api/follow/unsubscribe?token=`.
+   Only send to rows with status = 'active'.
+5. Legacy pages: `/register` and `/dashboard/*` are redirected to `/follow` in `next.config.ts` and the
+   home page no longer links to them or shows the AI demo. Rebuild on real data or delete them
+   (`lib/local-auth.ts` stores passwords in plain text).
 6. Hausa, Yoruba, Igbo translations of `/follow`.
 7. Collation entry: let observers/citizens enter announced ward/LGA totals and run `checkCollation`.
 8. Post-election: link PU → elected representatives → promises/projects (consider partnering with BudgIT's Tracka).

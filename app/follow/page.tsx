@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { FollowMyVote } from "../../components/follow/FollowMyVote";
+import { availableChannels, readFollowConfig } from "../../lib/followmyvote/followConfig";
+import { hasOperatorDetails } from "../../lib/site";
 
 export const metadata: Metadata = {
   title: "Follow My Vote | VoteLens",
@@ -8,5 +10,9 @@ export const metadata: Metadata = {
 };
 
 export default function FollowPage() {
-  return <FollowMyVote />;
+  // Read on the server (at build time for this static page), so secrets stay
+  // here and only the list of working channels reaches the browser.
+  // Redeploy after changing reminder env vars.
+  const channels = availableChannels(readFollowConfig(), hasOperatorDetails);
+  return <FollowMyVote reminderChannels={channels} />;
 }

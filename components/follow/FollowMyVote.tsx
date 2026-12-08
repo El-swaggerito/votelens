@@ -9,6 +9,7 @@ import { PollingUnitStep } from "./PollingUnitStep";
 import { ReadinessChecklist } from "./ReadinessChecklist";
 import { ResultCheck } from "./ResultCheck";
 import { AlertSignup } from "./AlertSignup";
+import type { SubscriptionChannel } from "../../lib/followmyvote/subscription";
 
 const UNIT_STORAGE_KEY = "votelens.follow.unit";
 
@@ -22,7 +23,7 @@ type ValidUnit = Extract<ParsedPollingUnit, { ok: true }>;
  * phone from a shared WhatsApp link, often on slow data, and the only thing we
  * keep is the polling-unit code in this browser.
  */
-export function FollowMyVote() {
+export function FollowMyVote({ reminderChannels }: { reminderChannels: SubscriptionChannel[] }) {
   const [unit, setUnit] = useState<ValidUnit | null>(null);
 
   useEffect(() => {
@@ -75,7 +76,11 @@ export function FollowMyVote() {
         <ReadinessChecklist />
         <ResultCheck unitCode={unit?.normalized ?? null} />
         {/* Keyed by unit so a "signed up" status never carries over to a different unit. */}
-        <AlertSignup key={unit?.normalized ?? "no-unit"} unitCode={unit?.normalized ?? null} />
+        <AlertSignup
+          key={unit?.normalized ?? "no-unit"}
+          unitCode={unit?.normalized ?? null}
+          channels={reminderChannels}
+        />
 
         <p className="text-xs leading-relaxed text-on-surface-variant">
           VoteLens is an independent civic project and is not affiliated with INEC. Official

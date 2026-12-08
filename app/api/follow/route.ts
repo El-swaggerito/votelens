@@ -1,53 +1,18 @@
 import { NextResponse } from "next/server";
-import { validateSubscription } from "../../../lib/followmyvote/subscription";
-import {
-  StoreNotConfiguredError,
-  getSubscriptionStore,
-} from "../../../lib/followmyvote/subscriptionStore";
-import { hasOperatorDetails } from "../../../lib/site";
-
-const MAX_BODY_BYTES = 2_000;
+import { startSignup } from "../../../lib/followmyvote/signupService";
+import { clientIpFrom, getSignupDeps, readSmallJson } from "../../../lib/followmyvote/server";
 
 /**
- * POST /api/follow — sign up for reminders about one polling unit.
+ * POST /api/follow — start a reminder sign-up for one polling unit.
  * Body: { unitCode, channel: "whatsapp" | "email", contact, consent: true }
  *
- * Responses: 201 saved, 400 invalid input, 413 too large, 503 not switched on
- * (no operator details or no storage configured), 500 store failure.
- * Contacts are personal data: never log them.
+ * Nothing is active until the person confirms from the message we send
+ * (see /follow/confirm), so no one can sign up someone else.
+ * Responses: 202 confirmation sent, 400 invalid input, 429 rate limited,
+ * 503 not switched on (or channel unavailable), 500 store/provider failure.
  */
 export async function POST(request: Request) {
-  // Don't collect contacts until the privacy notice names who holds them.
-  if (!hasOperatorDetails) {
-    return NextResponse.json({ error: "Reminders are not switched on yet." }, { status: 503 });
-  }
-
-  const raw = await request.text();
-  if (raw.length > MAX_BODY_BYTES) {
-    return NextResponse.json({ error: "Request too large." }, { status: 413 });
-  }
-
-  let body: unknown;
-  try {
-    body = JSON.parse(raw);
-  } catch {
-    return NextResponse.json({ error: "Send the sign-up as JSON." }, { status: 400 });
-  }
-
-  const result = validateSubscription(body);
-  if (!result.ok) {
-    return NextResponse.json({ error: result.error }, { status: 400 });
-  }
-
-  try {
-    await getSubscriptionStore().save(result.subscription);
-  } catch (error) {
-    if (error instanceof StoreNotConfiguredError) {
-      return NextResponse.json({ error: "Reminders are not switched on yet." }, { status: 503 });
-    }
-    console.error("follow subscription save failed:", error instanceof Error ? error.message : "unknown error");
-    return NextResponse.json({ error: "We couldn't save that just now. Please try again." }, { status: 500 });
-  }
-
-  return NextResponse.json({ ok: true, unitCode: result.subscription.unitCode }, { status: 201 });
+  const body = await readSmallJson(request);
+  const result = await startSignup(getSignupDeps(), body, clientIpFrom(request.headers));
+  return NextResponse.json(result.body, { status: result.status });
 }
