@@ -3,16 +3,14 @@
 import { useEffect, useState } from "react";
 import { READINESS_STEPS, type ReadinessPhase } from "../../lib/followmyvote/readiness";
 import { readStored, writeStored } from "./browserStorage";
+import { useLanguage } from "./language";
 
 const CHECKLIST_STORAGE_KEY = "votelens.follow.checklist";
 
-const PHASES: { id: ReadinessPhase; label: string }[] = [
-  { id: "before", label: "Before election day" },
-  { id: "election-day", label: "On election day" },
-  { id: "after", label: "After the count" },
-];
+const PHASES: ReadinessPhase[] = ["before", "election-day", "after"];
 
 export function ReadinessChecklist() {
+  const { text } = useLanguage();
   const [done, setDone] = useState<string[]>([]);
 
   useEffect(() => {
@@ -37,13 +35,13 @@ export function ReadinessChecklist() {
     <section className="dashboard-card shadow-civilized space-y-6 p-5 sm:p-8" aria-labelledby="checklist-heading">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="metric-label">Step 2</p>
+          <p className="metric-label">{text.checklist.step}</p>
           <h2 id="checklist-heading" className="font-display text-2xl font-black tracking-tight">
-            Your voting checklist
+            {text.checklist.title}
           </h2>
         </div>
         <p className="text-sm font-semibold text-primary">
-          {completed} of {READINESS_STEPS.length} done
+          {text.checklist.progress(completed, READINESS_STEPS.length)}
         </p>
       </div>
 
@@ -53,17 +51,18 @@ export function ReadinessChecklist() {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
-        aria-label="Checklist progress"
+        aria-label={text.checklist.progressLabel}
       >
         <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${percent}%` }} />
       </div>
 
       {PHASES.map((phase) => (
-        <div key={phase.id} className="space-y-3">
-          <h3 className="field-label">{phase.label}</h3>
+        <div key={phase} className="space-y-3">
+          <h3 className="field-label">{text.checklist.phases[phase]}</h3>
           <ul className="space-y-3">
-            {READINESS_STEPS.filter((step) => step.phase === phase.id).map((step) => {
+            {READINESS_STEPS.filter((step) => step.phase === phase).map((step) => {
               const checked = done.includes(step.id);
+              const words = text.checklist.steps[step.id] ?? { title: step.title, detail: step.detail, link: step.link?.label ?? "" };
               return (
                 <li key={step.id} className="flex gap-3 rounded-xl bg-surface-container-low p-4">
                   <input
@@ -75,9 +74,9 @@ export function ReadinessChecklist() {
                   />
                   <div className="space-y-1">
                     <label htmlFor={`step-${step.id}`} className={`font-semibold ${checked ? "text-on-surface-variant line-through" : ""}`}>
-                      {step.title}
+                      {words.title}
                     </label>
-                    <p className="text-sm leading-relaxed text-on-surface-variant">{step.detail}</p>
+                    <p className="text-sm leading-relaxed text-on-surface-variant">{words.detail}</p>
                     {step.link ? (
                       <a
                         className="inline-block text-sm font-semibold text-primary underline underline-offset-4"
@@ -85,7 +84,7 @@ export function ReadinessChecklist() {
                         rel="noopener noreferrer"
                         target="_blank"
                       >
-                        {step.link.label} ↗
+                        {words.link || step.link.label} ↗
                       </a>
                     ) : null}
                   </div>

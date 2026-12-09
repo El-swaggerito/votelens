@@ -2,14 +2,18 @@ import type { Metadata } from "next";
 import { Inter, Public_Sans } from "next/font/google";
 import "./globals.css";
 
+// latin-ext has the Hausa letters (ɓ ɗ ƙ ƴ) and ṣ; the "vietnamese" subset
+// carries the dotted vowels Yoruba and Igbo need (ẹ ọ ị ụ). Each subset is
+// only downloaded by pages that use its characters. (next/font needs the
+// values written out in each call.)
 const inter = Inter({
   variable: "--font-inter",
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext", "vietnamese"],
 });
 
 const publicSans = Public_Sans({
   variable: "--font-public-sans",
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext", "vietnamese"],
 });
 
 export const metadata: Metadata = {

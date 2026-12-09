@@ -55,16 +55,25 @@ const OFF_CYCLE_GOVERNORSHIP_STATES = new Set([
   "29", // Osun
 ]);
 
-/** What is on the second (6 Feb) ballot for a voter in this state. */
-export function secondBallotFor(stateCode: string): string | null {
-  if (stateCode === FCT_STATE_CODE) {
-    // The FCT has no governor or state assembly.
-    return null;
-  }
+export type SecondBallot = "governorship-and-assembly" | "assembly-only";
 
-  return OFF_CYCLE_GOVERNORSHIP_STATES.has(stateCode)
-    ? "State House of Assembly only (your governorship election runs off-cycle)"
-    : "Governorship and State House of Assembly";
+/** What is on the second (6 Feb) ballot in this state; null in the FCT. */
+export function secondBallotKind(stateCode: string): SecondBallot | null {
+  // The FCT has no governor or state assembly.
+  if (stateCode === FCT_STATE_CODE) return null;
+  return OFF_CYCLE_GOVERNORSHIP_STATES.has(stateCode) ? "assembly-only" : "governorship-and-assembly";
+}
+
+/** English description of the second (6 Feb) ballot for a voter in this state. */
+export function secondBallotFor(stateCode: string): string | null {
+  switch (secondBallotKind(stateCode)) {
+    case null:
+      return null;
+    case "assembly-only":
+      return "State House of Assembly only (your governorship election runs off-cycle)";
+    case "governorship-and-assembly":
+      return "Governorship and State House of Assembly";
+  }
 }
 
 const MS_PER_DAY = 86_400_000;

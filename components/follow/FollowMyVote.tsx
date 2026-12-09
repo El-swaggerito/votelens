@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { parsePollingUnitCode, type ParsedPollingUnit } from "../../lib/followmyvote/pollingUnit";
 import { UNIT_STORAGE_KEY, readStored, removeStored, writeStored } from "./browserStorage";
 import { FollowHeader } from "./FollowHeader";
+import { DraftNotice, EnglishOnlyNote, LanguageProvider, useLanguage } from "./language";
 import { ElectionCountdown } from "./ElectionCountdown";
 import { PollingUnitStep } from "./PollingUnitStep";
 import { ReadinessChecklist } from "./ReadinessChecklist";
@@ -31,7 +32,16 @@ type Props = {
   photoReading: boolean;
 };
 
-export function FollowMyVote({ reminderChannels, photoReading }: Props) {
+export function FollowMyVote(props: Props) {
+  return (
+    <LanguageProvider>
+      <FollowMyVotePage {...props} />
+    </LanguageProvider>
+  );
+}
+
+function FollowMyVotePage({ reminderChannels, photoReading }: Props) {
+  const { text } = useLanguage();
   const [unit, setUnit] = useState<ValidUnit | null>(null);
 
   useEffect(() => {
@@ -63,36 +73,36 @@ export function FollowMyVote({ reminderChannels, photoReading }: Props) {
       <FollowHeader />
 
       <main className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6 sm:py-12">
+        <DraftNotice />
         <section className="space-y-4">
-          <p className="editorial-kicker">2027 general elections</p>
+          <p className="editorial-kicker">{text.hero.kicker}</p>
           <h1 className="font-display text-3xl font-black leading-tight tracking-[-0.03em] sm:text-5xl">
-            Follow your vote from the register to the result.
+            {text.hero.title}
           </h1>
           <p className="max-w-2xl text-base leading-relaxed text-on-surface-variant sm:text-lg">
-            Get ready for election day, then check that the result INEC uploads for your
-            polling unit matches the one announced at your unit. No account needed.
+            {text.hero.intro}
           </p>
           <ElectionCountdown />
         </section>
 
         <PollingUnitStep unit={unit} onChange={handleUnitChange} />
         <ReadinessChecklist />
-        <ResultCheck unitCode={unit?.normalized ?? null} photoReading={photoReading} />
+        <div className="space-y-3">
+          <EnglishOnlyNote />
+          <ResultCheck unitCode={unit?.normalized ?? null} photoReading={photoReading} />
+        </div>
         <section
           className="dashboard-card shadow-civilized space-y-3 p-5 sm:p-8"
           aria-labelledby="collation-heading"
         >
-          <p className="metric-label">Step 4 · at collation</p>
+          <p className="metric-label">{text.collationCard.step}</p>
           <h2 id="collation-heading" className="font-display text-2xl font-black tracking-tight">
-            Check your ward&apos;s total
+            {text.collationCard.title}
           </h2>
-          <p className="text-sm leading-relaxed text-on-surface-variant">
-            Polling-unit results are added up at the ward collation centre. INEC will not publish ward
-            totals on IReV in 2027, so compare the totals announced at the centre with your ward&apos;s
-            polling-unit sheets on IReV.
-          </p>
+          <p className="text-sm leading-relaxed text-on-surface-variant">{text.collationCard.body}</p>
+          <EnglishOnlyNote message={text.collationCard.englishOnlyPage} />
           <Link href="/follow/collation" className="primary-button inline-flex px-6 py-3 font-bold">
-            Check a ward total
+            {text.collationCard.cta}
           </Link>
         </section>
         {/* Keyed by unit so a "signed up" status never carries over to a different unit. */}
@@ -102,11 +112,7 @@ export function FollowMyVote({ reminderChannels, photoReading }: Props) {
           channels={reminderChannels}
         />
 
-        <p className="text-xs leading-relaxed text-on-surface-variant">
-          VoteLens is an independent civic project and is not affiliated with INEC. Official
-          information comes from INEC; use the INEC links on this page to confirm anything
-          important.
-        </p>
+        <p className="text-xs leading-relaxed text-on-surface-variant">{text.footer}</p>
       </main>
     </div>
   );

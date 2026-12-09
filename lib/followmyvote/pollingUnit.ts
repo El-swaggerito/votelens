@@ -69,7 +69,19 @@ export type ParsedPollingUnit =
       normalized: string;
       stateName: string;
     }
-  | { ok: false; error: string };
+  | CodeError;
+
+/**
+ * Why a code was rejected. `error` is the English message; `reason` (with
+ * `part` and `width`) lets the page say the same thing in another language.
+ */
+export type CodeError = {
+  ok: false;
+  error: string;
+  reason: "empty" | "shape" | "part-format" | "part-zero" | "state";
+  part?: number;
+  width?: number;
+};
 
 /**
  * Splits a code typed in any of the forms people use ("24/09/05/011",
@@ -80,9 +92,9 @@ function parseCodeParts(
   input: string,
   widths: readonly number[],
   what: { empty: string; shape: string },
-): { ok: true; parts: string[]; stateName: string } | { ok: false; error: string } {
+): { ok: true; parts: string[]; stateName: string } | CodeError {
   const raw = input.trim();
-  if (!raw) return { ok: false, error: what.empty };
+  if (!raw) return { ok: false, error: what.empty, reason: "empty" };
 
   const totalDigits = widths.reduce((sum, width) => sum + width, 0);
   let segments: string[];
@@ -97,7 +109,7 @@ function parseCodeParts(
     segments = raw.split(/[\s/.\-]+/).filter(Boolean);
   }
 
-  if (segments.length !== widths.length) return { ok: false, error: what.shape };
+  if (segments.length !== widths.length) return { ok: false, error: what.shape, reason: "shape" };
 
   const parts: string[] = [];
   for (let index = 0; index < segments.length; index += 1) {
@@ -108,10 +120,18 @@ function parseCodeParts(
       return {
         ok: false,
         error: `Part ${index + 1} of the code should be a number of up to ${width} digits.`,
+        reason: "part-format",
+        part: index + 1,
+        width,
       };
     }
     if (Number(segment) === 0) {
-      return { ok: false, error: `Part ${index + 1} of the code cannot be zero.` };
+      return {
+        ok: false,
+        error: `Part ${index + 1} of the code cannot be zero.`,
+        reason: "part-zero",
+        part: index + 1,
+      };
     }
     parts.push(segment.padStart(width, "0"));
   }
@@ -121,6 +141,7 @@ function parseCodeParts(
     return {
       ok: false,
       error: "The first part of the code should be a state number from 01 to 37.",
+      reason: "state",
     };
   }
   return { ok: true, parts, stateName };
@@ -146,7 +167,7 @@ export function parsePollingUnitCode(input: string): ParsedPollingUnit {
 
 export type ParsedWard =
   | { ok: true; state: string; normalized: string; stateName: string }
-  | { ok: false; error: string };
+  | CodeError;
 
 /** A ward (INEC "registration area") code: state/LGA/ward, e.g. "24/09/05". */
 export function parseWardCode(input: string): ParsedWard {
