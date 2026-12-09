@@ -9,6 +9,7 @@ import {
   type ResultSheet,
   type ResultSource,
 } from "../../lib/followmyvote/integrity";
+import { parseCount } from "../../lib/followmyvote/collationForm";
 import { parsePollingUnitCode } from "../../lib/followmyvote/pollingUnit";
 import { INEC_LINKS } from "../../lib/followmyvote/readiness";
 import type { SheetReading } from "../../lib/followmyvote/sheetReader";
@@ -52,13 +53,6 @@ const emptyFields = (): Record<FieldKey, Pair> =>
     FieldKey,
     Pair
   >;
-
-/** "" means "not entered"; anything else must parse, or it is flagged as invalid. */
-function parseCount(value: string): number | undefined {
-  const trimmed = value.replace(/[,\s]/g, "");
-  if (!trimmed) return undefined;
-  return /^\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN;
-}
 
 function buildSheet(side: Side, rows: PartyRow[], fields: Record<FieldKey, Pair>) {
   const votes: Record<string, number> = {};

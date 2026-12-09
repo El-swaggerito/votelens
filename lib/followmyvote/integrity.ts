@@ -327,6 +327,12 @@ export type CollationCheck = {
   children: ResultSheet[];
   /** How many units should feed this collation, if known. */
   expectedChildren?: number;
+  /**
+   * Parties whose announced figure wasn't entered. Unknown is not zero: they
+   * are skipped. (A party left out of `announced` and not listed here counts
+   * as announced with 0 votes.)
+   */
+  unreadAnnounced?: string[];
 };
 
 export type CollationReport = {
@@ -369,11 +375,43 @@ export function checkCollation(check: CollationCheck): CollationReport {
   }
 
   const announced = normalizeVotes(check.announced);
-  const parties = new Set([...Object.keys(announced), ...Object.keys(computed)]);
+  const unreadAnnounced = new Set(
+    (check.unreadAnnounced ?? []).map(normalizeParty).filter((party) => party && !(party in announced)),
+  );
+
+  // Units with a blank figure for a party make the sum a lower bound for it.
+  const unitsMissingParty: Record<string, number> = {};
+  for (const child of check.children) {
+    for (const party of unreadPartiesOf(child, normalizeVotes(child.votes))) {
+      unitsMissingParty[party] = (unitsMissingParty[party] ?? 0) + 1;
+    }
+  }
+
+  const parties = new Set([
+    ...Object.keys(announced),
+    ...Object.keys(computed),
+    ...Object.keys(unitsMissingParty),
+  ]);
+  const skipped: string[] = [];
 
   for (const party of [...parties].sort()) {
+    if (unreadAnnounced.has(party)) {
+      skipped.push(party);
+      continue;
+    }
     const expected = computed[party] ?? 0;
     const actual = announced[party] ?? 0;
+    const missing = unitsMissingParty[party] ?? 0;
+
+    if (missing > 0) {
+      issues.push({
+        code: "NOT_CHECKED",
+        severity: "info",
+        field: `votes.${party}`,
+        actual: missing,
+        message: `${party}: ${missing === 1 ? "1 unit has" : `${missing} units have`} no figure, so its total was only partly checked.`,
+      });
+    }
     if (expected === actual) continue;
 
     if (actual < expected) {
@@ -383,18 +421,28 @@ export function checkCollation(check: CollationCheck): CollationReport {
         field: `votes.${party}`,
         expected,
         actual,
-        message: `${party}: the announced ${check.level} total (${actual}) is lower than the ${expected} votes in the units counted so far.`,
+        message: `${party}: the announced ${check.level} total (${actual}) is lower than the ${expected} votes in the units counted${complete === true ? "" : " so far"}.`,
       });
     } else {
+      // Higher than the sum is only certain once every unit and figure is in.
+      const certain = complete === true && missing === 0;
       issues.push({
         code: "COLLATION_MISMATCH",
-        severity: complete === true ? "error" : "warning",
+        severity: certain ? "error" : "warning",
         field: `votes.${party}`,
         expected,
         actual,
-        message: `${party}: the announced ${check.level} total (${actual}) is higher than the ${expected} votes in the units counted${complete === true ? "" : " so far"}.`,
+        message: `${party}: the announced ${check.level} total (${actual}) is higher than the ${expected} votes in the units counted${certain ? "" : " so far"}.`,
       });
     }
+  }
+
+  if (skipped.length > 0) {
+    issues.push({
+      code: "NOT_CHECKED",
+      severity: "info",
+      message: `No announced figure was entered for ${listParties(skipped)}, so ${skipped.length === 1 ? "it was" : "they were"} not checked.`,
+    });
   }
 
   return { computed, coverage: { counted, expected: check.expectedChildren, complete }, issues };

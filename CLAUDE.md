@@ -125,11 +125,21 @@ Next.js 16 (App Router), React 19, TypeScript strict, Tailwind v4 (design tokens
    sender implementing `MessageSender`, plus approved templates.
 4. ~~Reminder sender~~ done for email (8 Dec 2026). To switch it on, set `CRON_SECRET` too and
    deploy. WhatsApp reminders still need a WhatsApp Business sender and approved templates.
-5. Legacy pages: `/register` and `/dashboard/*` are redirected to `/follow` in `next.config.ts` and the
-   home page no longer links to them or shows the AI demo. Rebuild on real data or delete them
-   (`lib/local-auth.ts` stores passwords in plain text).
+5. ~~Legacy pages~~ deleted (9 Dec 2026): `app/register`, `app/dashboard/*`, `lib/local-auth.ts`
+   (plain-text passwords), `Sidebar`, and the unused `gsap` packages. `next.config.ts` still redirects
+   old `/register` and `/dashboard/*` links to `/follow`. `/follow` removes the old sign-in's
+   localStorage keys (`votelens.local-auth.users` / `.session`) on load. The home page still hotlinks
+   two AI-generated images from `lh3.googleusercontent.com`: move them into `public/` or drop them.
 6. Hausa, Yoruba, Igbo translations of `/follow`.
-7. Collation entry: let observers/citizens enter announced ward/LGA totals and run `checkCollation`.
+7. ~~Collation entry~~ ward level done (9 Dec 2026): `/follow/collation` (`CollationCheck.tsx`,
+   logic in `lib/followmyvote/collationForm.ts`). The person enters the ward totals announced at the
+   collation centre, then each unit's EC8A figures from IReV, typed or read from a photo. It shows
+   announced vs sum per party. `checkCollation` now treats blank figures as unknown
+   (`unreadAnnounced`, per-unit `unreadParties`), and "higher than the sum" is only an error once
+   every unit and figure is in. Drafts stay in localStorage only; nothing goes to a server, and
+   sharing is locked while AI-filled boxes are unconfirmed. Not built yet: LGA level (adding up ward
+   totals), and pooling entries from many citizens, which would need storage, moderation and
+   a check of INEC's terms.
 8. Post-election: link PU → elected representatives → promises/projects (consider partnering with BudgIT's Tracka).
 9. Grant application write-up (candidates seen: CivicHive fellowship, AU Civic Tech Fund,
    CIVICUS Digital Democracy Initiative, Election Civic Tech Fund). Check which calls are open.

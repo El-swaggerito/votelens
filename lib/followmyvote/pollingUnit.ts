@@ -71,40 +71,38 @@ export type ParsedPollingUnit =
     }
   | { ok: false; error: string };
 
-const SEGMENT_WIDTHS = [2, 2, 2, 3] as const;
-
 /**
- * Accepts the forms people actually type: "24/09/05/011", "24-9-5-11",
- * "24 09 05 011", "24.09.05.011" or the nine digits run together.
+ * Splits a code typed in any of the forms people use ("24/09/05/011",
+ * "24-9-5-11", "24 09 05 011", "24.09.05.011", or the digits run together)
+ * into zero-padded parts, and checks the state part.
  */
-export function parsePollingUnitCode(input: string): ParsedPollingUnit {
+function parseCodeParts(
+  input: string,
+  widths: readonly number[],
+  what: { empty: string; shape: string },
+): { ok: true; parts: string[]; stateName: string } | { ok: false; error: string } {
   const raw = input.trim();
+  if (!raw) return { ok: false, error: what.empty };
 
-  if (!raw) {
-    return { ok: false, error: "Enter your polling unit code." };
-  }
-
+  const totalDigits = widths.reduce((sum, width) => sum + width, 0);
   let segments: string[];
-
-  if (/^\d{9}$/.test(raw)) {
-    segments = [raw.slice(0, 2), raw.slice(2, 4), raw.slice(4, 6), raw.slice(6)];
+  if (new RegExp(`^\\d{${totalDigits}}$`).test(raw)) {
+    segments = [];
+    let offset = 0;
+    for (const width of widths) {
+      segments.push(raw.slice(offset, offset + width));
+      offset += width;
+    }
   } else {
     segments = raw.split(/[\s/.\-]+/).filter(Boolean);
   }
 
-  if (segments.length !== 4) {
-    return {
-      ok: false,
-      error:
-        "A polling unit code has four parts: state, LGA, ward and unit (for example 24/09/05/011).",
-    };
-  }
+  if (segments.length !== widths.length) return { ok: false, error: what.shape };
 
-  const padded: string[] = [];
-
+  const parts: string[] = [];
   for (let index = 0; index < segments.length; index += 1) {
     const segment = segments[index];
-    const width = SEGMENT_WIDTHS[index];
+    const width = widths[index];
 
     if (!/^\d+$/.test(segment) || segment.length > width) {
       return {
@@ -112,29 +110,57 @@ export function parsePollingUnitCode(input: string): ParsedPollingUnit {
         error: `Part ${index + 1} of the code should be a number of up to ${width} digits.`,
       };
     }
-
     if (Number(segment) === 0) {
       return { ok: false, error: `Part ${index + 1} of the code cannot be zero.` };
     }
-
-    padded.push(segment.padStart(width, "0"));
+    parts.push(segment.padStart(width, "0"));
   }
 
-  const [state, lga, ward, unit] = padded;
-  const stateName = INEC_STATES[state];
-
+  const stateName = INEC_STATES[parts[0]];
   if (!stateName) {
     return {
       ok: false,
       error: "The first part of the code should be a state number from 01 to 37.",
     };
   }
+  return { ok: true, parts, stateName };
+}
 
+/** Accepts the forms people actually type; see parseCodeParts. */
+export function parsePollingUnitCode(input: string): ParsedPollingUnit {
+  const result = parseCodeParts(input, [2, 2, 2, 3], {
+    empty: "Enter your polling unit code.",
+    shape:
+      "A polling unit code has four parts: state, LGA, ward and unit (for example 24/09/05/011).",
+  });
+  if (!result.ok) return result;
+
+  const [state, lga, ward, unit] = result.parts;
   return {
     ok: true,
     code: { state, lga, ward, unit },
     normalized: `${state}/${lga}/${ward}/${unit}`,
-    stateName,
+    stateName: result.stateName,
+  };
+}
+
+export type ParsedWard =
+  | { ok: true; state: string; normalized: string; stateName: string }
+  | { ok: false; error: string };
+
+/** A ward (INEC "registration area") code: state/LGA/ward, e.g. "24/09/05". */
+export function parseWardCode(input: string): ParsedWard {
+  const result = parseCodeParts(input, [2, 2, 2], {
+    empty: "Enter the ward code.",
+    shape:
+      "A ward code has three parts: state, LGA and ward (the first three parts of a polling unit code, for example 24/09/05).",
+  });
+  if (!result.ok) return result;
+  return {
+    ok: true,
+    state: result.parts[0],
+    normalized: result.parts.join("/"),
+    stateName: result.stateName,
   };
 }
 

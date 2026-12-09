@@ -3,6 +3,10 @@
  * browsing, in-app browsers, storage full), so every call fails quietly and
  * the page keeps working without persistence.
  */
+
+/** The voter's polling unit code, saved by /follow. */
+export const UNIT_STORAGE_KEY = "votelens.follow.unit";
+
 export function readStored<T>(key: string, fallback: T): T {
   try {
     const raw = window.localStorage.getItem(key);

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { parsePollingUnitCode, type ParsedPollingUnit } from "../../lib/followmyvote/pollingUnit";
-import { readStored, removeStored, writeStored } from "./browserStorage";
+import { UNIT_STORAGE_KEY, readStored, removeStored, writeStored } from "./browserStorage";
+import { FollowHeader } from "./FollowHeader";
 import { ElectionCountdown } from "./ElectionCountdown";
 import { PollingUnitStep } from "./PollingUnitStep";
 import { ReadinessChecklist } from "./ReadinessChecklist";
@@ -13,7 +14,6 @@ import type { SubscriptionChannel } from "../../lib/followmyvote/subscription";
 
 const LEGACY_AUTH_KEYS = ["votelens.local-auth.users", "votelens.local-auth.session"];
 
-const UNIT_STORAGE_KEY = "votelens.follow.unit";
 
 type ValidUnit = Extract<ParsedPollingUnit, { ok: true }>;
 
@@ -60,16 +60,7 @@ export function FollowMyVote({ reminderChannels, photoReading }: Props) {
 
   return (
     <div className="flex-1 bg-surface text-on-surface">
-      <header className="sticky top-0 z-30 bg-white/85 backdrop-blur-md shadow-civilized">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 sm:px-6">
-          <Link href="/" className="font-display text-xl font-black text-primary">
-            VoteLens
-          </Link>
-          <span className="text-xs font-semibold uppercase tracking-[0.14em] text-on-surface-variant">
-            Follow My Vote
-          </span>
-        </div>
-      </header>
+      <FollowHeader />
 
       <main className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6 sm:py-12">
         <section className="space-y-4">
@@ -87,6 +78,23 @@ export function FollowMyVote({ reminderChannels, photoReading }: Props) {
         <PollingUnitStep unit={unit} onChange={handleUnitChange} />
         <ReadinessChecklist />
         <ResultCheck unitCode={unit?.normalized ?? null} photoReading={photoReading} />
+        <section
+          className="dashboard-card shadow-civilized space-y-3 p-5 sm:p-8"
+          aria-labelledby="collation-heading"
+        >
+          <p className="metric-label">Step 4 · at collation</p>
+          <h2 id="collation-heading" className="font-display text-2xl font-black tracking-tight">
+            Check your ward&apos;s total
+          </h2>
+          <p className="text-sm leading-relaxed text-on-surface-variant">
+            Polling-unit results are added up at the ward collation centre. INEC will not publish ward
+            totals on IReV in 2027, so compare the totals announced at the centre with your ward&apos;s
+            polling-unit sheets on IReV.
+          </p>
+          <Link href="/follow/collation" className="primary-button inline-flex px-6 py-3 font-bold">
+            Check a ward total
+          </Link>
+        </section>
         {/* Keyed by unit so a "signed up" status never carries over to a different unit. */}
         <AlertSignup
           key={unit?.normalized ?? "no-unit"}
