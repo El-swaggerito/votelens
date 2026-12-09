@@ -6,6 +6,7 @@ import {
   buildCollation,
   wardOfUnit,
   type CollationDraft,
+  type CollationError,
   type CollationParty,
   type CollationUnit,
 } from "../../lib/followmyvote/collationForm";
@@ -16,10 +17,13 @@ import {
   type CollationReport,
   type Issue,
 } from "../../lib/followmyvote/integrity";
+import { collationErrorText, issueText, type FollowText } from "../../lib/followmyvote/i18n";
 import { parsePollingUnitCode, parseWardCode } from "../../lib/followmyvote/pollingUnit";
 import { INEC_LINKS } from "../../lib/followmyvote/readiness";
 import type { SheetReading } from "../../lib/followmyvote/sheetReader";
 import { UNIT_STORAGE_KEY, readStored, removeStored, writeStored } from "./browserStorage";
+import { FollowHeader } from "./FollowHeader";
+import { DraftNotice, LanguageProvider, useLanguage } from "./language";
 import { SheetPhotoButton } from "./SheetPhotoButton";
 
 /** Collating a ward takes a while; keep the work on this device between visits. */
@@ -55,7 +59,7 @@ function isDraft(value: unknown): value is CollationDraft {
 }
 
 type Outcome =
-  | { kind: "errors"; errors: string[] }
+  | { kind: "errors"; errors: CollationError[] }
   | {
       kind: "report";
       ward: string;
@@ -66,31 +70,42 @@ type Outcome =
 
 type AiNotice = { unit: string | null; filled: number; unreadable: number; otherWard: boolean };
 
-function verdict(report: CollationReport, unitCount: number) {
+function verdict(report: CollationReport, unitCount: number, words: FollowText["collation"]) {
   const problems = report.issues.filter(isProblem);
   if (problems.some((issue) => issue.severity === "error")) {
-    return { good: false, text: "The announced ward totals don't match the polling units." };
+    return { good: false, text: words.verdicts.bad };
   }
-  if (problems.length > 0) {
-    return {
-      good: false,
-      text: "Some announced totals are higher than the polling units entered so far.",
-    };
-  }
-  const units = unitCount === 1 ? "1 polling unit" : `${unitCount} polling units`;
-  return { good: true, text: `The announced ward totals match the ${units} entered.` };
+  if (problems.length > 0) return { good: false, text: words.verdicts.warning };
+  return { good: true, text: words.verdicts.good(unitCount) };
 }
 
-function coverageText(report: CollationReport) {
+function coverageText(report: CollationReport, words: FollowText["collation"]) {
   const { counted, expected, complete } = report.coverage;
-  if (complete === true) return `All ${expected} polling units in the ward are included.`;
-  if (complete === false) return `${counted} of the ward's ${expected} polling units are included.`;
-  return "Add every polling unit in the ward for a full check. If you know how many there are, enter the number above.";
+  if (complete === true) return words.coverage.complete(expected ?? counted);
+  if (complete === false) return words.coverage.partial(counted, expected ?? counted);
+  return words.coverage.unknown;
+}
+
+/** The whole /follow/collation page, with its own language picker. */
+export function CollationCheckPage(props: Props) {
+  return (
+    <LanguageProvider>
+      <div className="flex-1 bg-surface text-on-surface">
+        <FollowHeader />
+        <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6 sm:py-12">
+          <DraftNotice />
+          <CollationCheck {...props} />
+        </main>
+      </div>
+    </LanguageProvider>
+  );
 }
 
 type Props = { photoReading: boolean };
 
 export function CollationCheck({ photoReading }: Props) {
+  const { text } = useLanguage();
+  const words = text.collation;
   const [draft, setDraft] = useState<CollationDraft>(() => freshDraft(null));
   const [loaded, setLoaded] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -246,66 +261,61 @@ export function CollationCheck({ photoReading }: Props) {
 
   function shareOnWhatsApp() {
     if (outcome?.kind !== "report") return;
-    const { text } = verdict(outcome.report, outcome.unitCount);
     const lines = [
-      `VoteLens ward collation check for ward ${outcome.ward}:`,
-      text,
-      ...outcome.report.issues.slice(0, 6).map((issue) => `• ${issue.message}`),
-      coverageText(outcome.report),
-      `Check your own ward: ${window.location.origin}/follow/collation`,
+      words.shareTitle(outcome.ward),
+      verdict(outcome.report, outcome.unitCount, words).text,
+      ...outcome.report.issues.slice(0, 6).map((issue) => `• ${issueText(text, issue)}`),
+      coverageText(outcome.report, words),
+      words.shareCta(`${window.location.origin}/follow/collation`),
     ];
     window.open(`https://wa.me/?text=${encodeURIComponent(lines.join("\n"))}`, "_blank", "noopener,noreferrer");
   }
 
   const aiClass = (key: string) => (aiFilled.has(key) ? ` ${AI_FILLED_CLASS}` : "");
   const ward = parseWardCode(draft.wardCode);
-  const partyLabel = (party: CollationParty, index: number) => party.name.trim() || `Party ${index + 1}`;
+  const partyLabel = (party: CollationParty, index: number) => party.name.trim() || text.common.partyN(index + 1);
   const namedParties = draft.parties.filter((party) => party.name.trim());
 
   return (
     <div className="space-y-8">
       <section className="space-y-4">
-        <p className="editorial-kicker">Step 4 · at collation</p>
+        <p className="editorial-kicker">{words.kicker}</p>
         <h1 className="font-display text-3xl font-black leading-tight tracking-[-0.03em] sm:text-5xl">
-          Check your ward&apos;s total
+          {words.title}
         </h1>
         <p className="max-w-2xl text-base leading-relaxed text-on-surface-variant sm:text-lg">
-          At the ward collation centre, the results of every polling unit in the ward are added up and
-          announced. Enter the announced ward totals, then each unit&apos;s figures from{" "}
+          {words.introBefore}
           <a className="font-semibold text-primary underline underline-offset-4" href={INEC_LINKS.resultViewingPortal} rel="noopener noreferrer" target="_blank">
-            INEC&apos;s IReV portal
+            {words.introLink}
           </a>
-          , and VoteLens adds the units up for you.
+          {words.introAfter}
         </p>
         <p className="max-w-2xl text-sm leading-relaxed text-on-surface-variant">
-          Leave blank anything you don&apos;t have: a blank is skipped, not counted as zero. What you type
-          is saved on this device only, so you can come back as more units appear on IReV.
-          {photoReading ? " If you use a photo, it is sent to our AI provider to read and is not stored." : ""}
+          {words.storage}
+          {photoReading ? ` ${words.photoPrivacy}` : ""}
         </p>
       </section>
 
       <section className="dashboard-card shadow-civilized space-y-4 p-5 sm:p-8" aria-labelledby="ward-heading">
         <h2 id="ward-heading" className="font-display text-xl font-black tracking-tight">
-          1. Which ward
+          {words.wardTitle}
         </h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="space-y-1">
-            <span className="field-label">Ward code</span>
+            <span className="field-label">{words.wardCode}</span>
             <input
               className="civic-input"
-              placeholder="e.g. 24/09/05"
+              placeholder={words.wardPlaceholder}
               inputMode="numeric"
               value={draft.wardCode}
               onChange={(event) => edit((d) => ({ ...d, wardCode: event.target.value }))}
             />
             <span className="block text-xs text-on-surface-variant">
-              {ward.ok
-                ? `${ward.stateName} · the first three parts of a polling unit code`
-                : "The first three parts of a polling unit code"}
+              {ward.ok ? `${ward.stateName} · ${words.wardHint}` : words.wardHint}
             </span>
           </label>
           <label className="space-y-1">
-            <span className="field-label">Polling units in the ward (if you know)</span>
+            <span className="field-label">{words.expectedUnits}</span>
             <input
               className="civic-input"
               inputMode="numeric"
@@ -319,30 +329,30 @@ export function CollationCheck({ photoReading }: Props) {
       <section className="dashboard-card shadow-civilized space-y-4 p-5 sm:p-8" aria-labelledby="announced-heading">
         <div className="space-y-1">
           <h2 id="announced-heading" className="font-display text-xl font-black tracking-tight">
-            2. Totals announced for the ward
+            {words.announcedTitle}
           </h2>
           <p className="text-sm text-on-surface-variant">
-            As announced at the collation centre (Form EC8B), party by party.
+            {words.announcedHelp}
           </p>
         </div>
         <div className="space-y-2">
           <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2 text-[11px] font-bold uppercase tracking-[0.08em] text-on-surface-variant sm:grid-cols-[minmax(0,1fr)_9rem]">
-            <span>Party</span>
-            <span>Announced</span>
+            <span>{text.common.party}</span>
+            <span>{words.announcedColumn}</span>
           </div>
           {draft.parties.map((party, index) => (
             <div key={party.id} className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2 sm:grid-cols-[minmax(0,1fr)_9rem]">
               <input
                 className={`civic-input py-2.5!${aiClass(partyKey(party.id))}`}
-                aria-label={`Party ${index + 1} name`}
-                placeholder="Party"
+                aria-label={text.common.partyNameAria(index + 1)}
+                placeholder={text.common.party}
                 autoCapitalize="characters"
                 value={party.name}
                 onChange={(event) => updateParty(party.id, { name: event.target.value })}
               />
               <input
                 className="civic-input py-2.5!"
-                aria-label={`${partyLabel(party, index)} announced ward total`}
+                aria-label={words.announcedAria(partyLabel(party, index))}
                 inputMode="numeric"
                 value={party.announced}
                 onChange={(event) => updateParty(party.id, { announced: event.target.value })}
@@ -350,7 +360,7 @@ export function CollationCheck({ photoReading }: Props) {
             </div>
           ))}
           <button type="button" className="text-sm font-semibold text-primary underline underline-offset-4" onClick={addParty}>
-            + Add a party
+            {text.resultCheck.addParty}
           </button>
         </div>
       </section>
@@ -358,39 +368,26 @@ export function CollationCheck({ photoReading }: Props) {
       <section className="dashboard-card shadow-civilized space-y-4 p-5 sm:p-8" aria-labelledby="units-heading">
         <div className="space-y-1">
           <h2 id="units-heading" className="font-display text-xl font-black tracking-tight">
-            3. Each polling unit&apos;s result
+            {words.unitsTitle}
           </h2>
           <p className="text-sm text-on-surface-variant">
-            From each unit&apos;s sheet (Form EC8A) on IReV. Type 0 for a party that got no votes.
+            {words.unitsHelp}
           </p>
         </div>
 
         {photoReading ? (
           <div className="space-y-3 rounded-2xl bg-surface-container-low p-4">
-            <p className="text-sm font-semibold">Save typing: let AI read each unit&apos;s sheet</p>
-            <SheetPhotoButton label="Add a unit from a photo or screenshot" onReading={applyReading} />
+            <p className="text-sm font-semibold">{words.photoTitle}</p>
+            <SheetPhotoButton label={words.photoButton} onReading={applyReading} />
             {aiNotice ? (
               <div className="space-y-1 rounded-xl bg-amber-50 p-3 text-sm text-amber-950" role="status">
                 <p>
-                  <strong>
-                    {`AI read ${aiNotice.filled} figures${aiNotice.unit ? ` for polling unit ${aiNotice.unit}` : ""}.`}
-                  </strong>{" "}
-                  They&apos;re highlighted. Compare each one with the sheet and correct any mistakes.
+                  <strong>{words.aiRead(aiNotice.filled, aiNotice.unit)}</strong> {words.aiHighlighted}
                 </p>
-                {aiNotice.unit ? null : (
-                  <p>The unit code couldn&apos;t be read. Type it in from the sheet.</p>
-                )}
-                {aiNotice.unreadable > 0 ? (
-                  <p>
-                    {aiNotice.unreadable === 1
-                      ? "1 figure couldn't be read clearly and was left blank."
-                      : `${aiNotice.unreadable} figures couldn't be read clearly and were left blank.`}
-                  </p>
-                ) : null}
+                {aiNotice.unit ? null : <p>{words.aiNoCode}</p>}
+                {aiNotice.unreadable > 0 ? <p>{text.common.aiUnreadable(aiNotice.unreadable)}</p> : null}
                 {aiNotice.otherWard ? (
-                  <p className="font-semibold text-red-800">
-                    This sheet is from another ward. Remove it, or check the ward code.
-                  </p>
+                  <p className="font-semibold text-red-800">{words.aiOtherWard}</p>
                 ) : null}
               </div>
             ) : null}
@@ -402,10 +399,10 @@ export function CollationCheck({ photoReading }: Props) {
             <li key={unit.id} className="space-y-3 rounded-2xl bg-surface-container-low p-4">
               <div className="flex items-end gap-3">
                 <label className="min-w-0 flex-1 space-y-1">
-                  <span className="field-label">{`Polling unit ${unitIndex + 1} code`}</span>
+                  <span className="field-label">{words.unitCode(unitIndex + 1)}</span>
                   <input
                     className={`civic-input py-2.5!${aiClass(codeKey(unit.id))}`}
-                    placeholder="e.g. 24/09/05/011"
+                    placeholder={words.unitPlaceholder}
                     inputMode="numeric"
                     value={unit.code}
                     onChange={(event) => updateUnit(unit.id, { code: event.target.value })}
@@ -414,14 +411,14 @@ export function CollationCheck({ photoReading }: Props) {
                 <button
                   type="button"
                   className="pb-3 text-sm font-semibold text-red-700 underline underline-offset-4"
-                  aria-label={`Remove polling unit ${unitIndex + 1}`}
+                  aria-label={words.removeAria(unitIndex + 1)}
                   onClick={() => removeUnit(unit.id)}
                 >
-                  Remove
+                  {words.remove}
                 </button>
               </div>
               {namedParties.length === 0 ? (
-                <p className="text-sm text-on-surface-variant">Add the party names in step 2 first.</p>
+                <p className="text-sm text-on-surface-variant">{words.namePartiesFirst}</p>
               ) : null}
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {draft.parties.map((party, partyIndex) =>
@@ -433,7 +430,7 @@ export function CollationCheck({ photoReading }: Props) {
                     </span>
                     <input
                       className={`civic-input py-2!${aiClass(cellKey(unit.id, party.id))}`}
-                      aria-label={`${partyLabel(party, partyIndex)} votes at polling unit ${unitIndex + 1}`}
+                      aria-label={words.unitVotesAria(partyLabel(party, partyIndex), unitIndex + 1)}
                       inputMode="numeric"
                       value={unit.votes[party.id] ?? ""}
                       onChange={(event) => updateVote(unit.id, party.id, event.target.value)}
@@ -446,26 +443,26 @@ export function CollationCheck({ photoReading }: Props) {
           ))}
         </ol>
         <button type="button" className="ghost-button px-5 py-2 text-sm font-bold" onClick={addUnit}>
-          + Add a polling unit
+          {words.addUnit}
         </button>
       </section>
 
       <section className="space-y-4" aria-live="polite">
         <div className="flex flex-wrap gap-3">
           <button type="button" className="primary-button px-6 py-3 font-bold" onClick={runCheck}>
-            Check the ward total
+            {words.check}
           </button>
           <button type="button" className="ghost-button px-6 py-3 font-bold" onClick={startOver}>
-            Start over
+            {words.startOver}
           </button>
         </div>
 
         {outcome?.kind === "errors" ? (
           <div role="alert" className="space-y-1 rounded-2xl bg-red-50 p-5 text-sm text-red-800">
-            <p className="font-bold">Fix these first:</p>
+            <p className="font-bold">{words.fixFirst}</p>
             <ul className="list-disc space-y-1 pl-5">
               {outcome.errors.map((error) => (
-                <li key={error}>{error}</li>
+                <li key={error.message}>{collationErrorText(text, error)}</li>
               ))}
             </ul>
           </div>
@@ -482,8 +479,10 @@ export function CollationCheck({ photoReading }: Props) {
       </section>
 
       <p className="text-xs leading-relaxed text-on-surface-variant">
-        VoteLens is an independent civic project and is not affiliated with INEC. A difference here is a
-        reason to look closer, not proof of fraud: check your figures first. <Link className="underline" href="/follow">Back to Follow My Vote</Link>
+        {words.footer}{" "}
+        <Link className="underline" href="/follow">
+          {words.back}
+        </Link>
       </p>
     </div>
   );
@@ -500,8 +499,10 @@ function Result({
   onConfirmAi: () => void;
   onShare: () => void;
 }) {
+  const { text: words } = useLanguage();
+  const collation = words.collation;
   const { report, announced, unitCount } = outcome;
-  const { good, text } = verdict(report, unitCount);
+  const { good, text } = verdict(report, unitCount, collation);
   const normalizedAnnounced = Object.fromEntries(
     Object.entries(announced).map(([party, count]) => [normalizeParty(party), count]),
   );
@@ -517,10 +518,10 @@ function Result({
         <table className="w-full text-left text-sm">
           <thead className="text-[11px] uppercase tracking-[0.08em] text-on-surface-variant">
             <tr>
-              <th className="py-1 pr-3 font-bold">Party</th>
-              <th className="py-1 pr-3 text-right font-bold">Announced</th>
-              <th className="py-1 pr-3 text-right font-bold">Units add up to</th>
-              <th className="py-1 text-right font-bold">Difference</th>
+              <th className="py-1 pr-3 font-bold">{words.common.party}</th>
+              <th className="py-1 pr-3 text-right font-bold">{collation.table.announced}</th>
+              <th className="py-1 pr-3 text-right font-bold">{collation.table.sum}</th>
+              <th className="py-1 text-right font-bold">{collation.table.difference}</th>
             </tr>
           </thead>
           <tbody>
@@ -543,16 +544,12 @@ function Result({
         </table>
       </div>
 
-      <IssueList title="What doesn't add up" issues={problems} />
-      <IssueList title="Not fully checked" issues={notes} />
-      <p className="text-sm">{coverageText(report)}</p>
+      <IssueList title={collation.problems} issues={problems} />
+      <IssueList title={collation.notes} issues={notes} />
+      <p className="text-sm">{coverageText(report, collation)}</p>
 
       {!good ? (
-        <p className="text-sm leading-relaxed">
-          Check that you copied each figure correctly, and that no unit is missing or entered twice. If
-          the difference is real, keep your notes and photos and share them with an accredited observer
-          group.
-        </p>
+        <p className="text-sm leading-relaxed">{collation.advice}</p>
       ) : null}
 
       {aiFilledCount > 0 ? (
@@ -560,18 +557,15 @@ function Result({
         // every AI-filled figure with its sheet.
         <div className="space-y-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
           <p>
-            {aiFilledCount === 1
-              ? "1 box filled in by AI is still highlighted."
-              : `${aiFilledCount} boxes filled in by AI are still highlighted.`}{" "}
-            Compare them with the sheets before you trust or share this result.
+            {words.common.aiPending(aiFilledCount)} {collation.aiPendingAfter}
           </p>
           <button type="button" className="ghost-button px-5 py-2 text-sm font-bold" onClick={onConfirmAi}>
-            I&apos;ve checked them against the sheets
+            {collation.aiConfirm}
           </button>
         </div>
       ) : (
         <button type="button" className="ghost-button px-5 py-2 text-sm font-bold" onClick={onShare}>
-          Share on WhatsApp
+          {words.common.share}
         </button>
       )}
     </div>
@@ -579,13 +573,14 @@ function Result({
 }
 
 function IssueList({ title, issues }: { title: string; issues: Issue[] }) {
+  const { text } = useLanguage();
   if (issues.length === 0) return null;
   return (
     <div className="space-y-1">
       <p className="field-label">{title}</p>
       <ul className="list-disc space-y-1 pl-5 text-sm">
         {issues.map((issue, index) => (
-          <li key={`${issue.code}-${issue.field ?? index}`}>{issue.message}</li>
+          <li key={`${issue.code}-${issue.field ?? index}`}>{issueText(text, issue)}</li>
         ))}
       </ul>
     </div>

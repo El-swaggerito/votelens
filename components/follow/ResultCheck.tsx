@@ -10,17 +10,19 @@ import {
   type ResultSource,
 } from "../../lib/followmyvote/integrity";
 import { parseCount } from "../../lib/followmyvote/collationForm";
+import { issueText, type FollowText } from "../../lib/followmyvote/i18n";
 import { parsePollingUnitCode } from "../../lib/followmyvote/pollingUnit";
 import { INEC_LINKS } from "../../lib/followmyvote/readiness";
 import type { SheetReading } from "../../lib/followmyvote/sheetReader";
+import { useLanguage } from "./language";
 import { SheetPhotoButton } from "./SheetPhotoButton";
 
 const SHEET_FIELDS = [
-  { key: "registeredVoters", label: "Registered voters" },
-  { key: "accreditedVoters", label: "Accredited voters" },
-  { key: "rejectedVotes", label: "Rejected votes" },
-  { key: "totalValidVotes", label: "Total valid votes" },
-  { key: "totalVotesCast", label: "Total votes cast" },
+  { key: "registeredVoters" },
+  { key: "accreditedVoters" },
+  { key: "rejectedVotes" },
+  { key: "totalValidVotes" },
+  { key: "totalVotesCast" },
 ] as const;
 
 type FieldKey = (typeof SHEET_FIELDS)[number]["key"];
@@ -84,30 +86,25 @@ function rowsMissingParty(rows: PartyRow[]) {
 
 const hasInvalidNumber = (issues: Issue[]) => issues.some((issue) => issue.code === "INVALID_NUMBER");
 
-function verdictText(report: Report) {
+function verdictText(report: Report, text: FollowText) {
+  const verdicts = text.resultCheck.verdicts;
   switch (report.verdict) {
     case "match":
-      return report.partial
-        ? "Every figure you could compare matches, and nothing fails to add up."
-        : "Both records match and add up.";
+      return report.partial ? verdicts.matchPartial : verdicts.match;
     case "mismatch":
-      return "The two records do not match.";
+      return verdicts.mismatch;
     case "sheet-problem":
-      return "The records match each other, but the figures do not add up.";
+      return verdicts.sheetProblem;
     case "invalid-input":
-      return "Some figures aren't whole numbers. Fix them and check again.";
+      return verdicts.invalid;
     case "poster-only":
-      return report.good
-        ? "The sheet from your unit adds up. Enter the IReV figures when they appear to compare."
-        : "The sheet from your unit does not add up.";
+      return report.good ? verdicts.posterGood : verdicts.posterBad;
     case "irev-only":
-      return report.good
-        ? "The IReV upload adds up. Enter the figures announced at your unit to compare."
-        : "The IReV upload does not add up.";
+      return report.good ? verdicts.irevGood : verdicts.irevBad;
   }
 }
 
-const SIDE_LABELS: Record<Side, string> = { poster: "sheet at your unit", irev: "IReV sheet" };
+type FormError = { kind: "unnamed"; rows: number[] } | { kind: "empty" };
 
 /** What the AI filled in from one photo, shown until the voter checks it. */
 type AiNotice = { filled: number; unreadable: number; otherUnit: string | null };
@@ -128,7 +125,9 @@ export function ResultCheck({ unitCode, photoReading }: Props) {
   const [rows, setRows] = useState<PartyRow[]>(emptyRows);
   const [fields, setFields] = useState<Record<FieldKey, Pair>>(emptyFields);
   const [report, setReport] = useState<Report | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
+  const { text } = useLanguage();
+  const words = text.resultCheck;
+  const [formError, setFormError] = useState<FormError | null>(null);
   const [aiFilled, setAiFilled] = useState<ReadonlySet<string>>(new Set());
   const [aiNotices, setAiNotices] = useState<Partial<Record<Side, AiNotice>>>({});
 
@@ -228,9 +227,7 @@ export function ResultCheck({ unitCode, photoReading }: Props) {
   function runCheck() {
     const unnamed = rowsMissingParty(rows);
     if (unnamed.length > 0) {
-      setFormError(
-        `Add the party name for row ${unnamed.join(", ")}, or clear its figures.`,
-      );
+      setFormError({ kind: "unnamed", rows: unnamed });
       setReport(null);
       return;
     }
@@ -239,7 +236,7 @@ export function ResultCheck({ unitCode, photoReading }: Props) {
     const irev = buildSheet("irev", rows, fields);
 
     if (!poster.entered && !irev.entered) {
-      setFormError("Enter at least one party and its votes.");
+      setFormError({ kind: "empty" });
       setReport(null);
       return;
     }
@@ -282,12 +279,12 @@ export function ResultCheck({ unitCode, photoReading }: Props) {
   function shareOnWhatsApp() {
     if (!report || report.verdict === "invalid-input") return;
     const lines = [
-      `VoteLens result check${unitCode ? ` for polling unit ${unitCode}` : ""}:`,
-      verdictText(report),
+      words.shareTitle(unitCode),
+      verdictText(report, text),
       ...[...report.comparisonIssues, ...report.posterIssues, ...report.irevIssues, ...report.notes]
         .slice(0, 6)
-        .map((issue) => `• ${issue.message}`),
-      `Check your own unit: ${window.location.origin}/follow`,
+        .map((issue) => `• ${issueText(text, issue)}`),
+      words.shareCta(`${window.location.origin}/follow`),
     ];
     window.open(`https://wa.me/?text=${encodeURIComponent(lines.join("\n"))}`, "_blank", "noopener,noreferrer");
   }
@@ -297,29 +294,25 @@ export function ResultCheck({ unitCode, photoReading }: Props) {
   return (
     <section className="dashboard-card shadow-civilized space-y-6 p-5 sm:p-8" aria-labelledby="check-heading">
       <div className="space-y-2">
-        <p className="metric-label">Step 3 · after the count</p>
+        <p className="metric-label">{words.step}</p>
         <h2 id="check-heading" className="font-display text-2xl font-black tracking-tight">
-          Check your unit&apos;s result
+          {words.title}
         </h2>
         <p className="text-sm leading-relaxed text-on-surface-variant">
-          Copy the figures from the Form EC8A posted at your unit, and from your unit&apos;s sheet on{" "}
+          {words.introBefore}
           <a className="font-semibold text-primary underline underline-offset-4" href={INEC_LINKS.resultViewingPortal} rel="noopener noreferrer" target="_blank">
-            INEC&apos;s IReV portal
+            {words.introLink}
           </a>
-          . Leave blank anything you can&apos;t read: a blank is skipped, not counted as zero. Type 0 for
-          a party that got no votes.{" "}
-          {photoReading
-            ? "Typed figures stay on your device. If you use a photo, it is sent to our AI provider to read and is not stored."
-            : "The figures stay on your device."}
+          {words.introAfter} {photoReading ? words.privacyPhoto : words.privacyNoPhoto}
         </p>
       </div>
 
       {photoReading ? (
         <div className="space-y-3 rounded-2xl bg-surface-container-low p-4">
-          <p className="text-sm font-semibold">Save typing: let AI read a photo of each sheet</p>
+          <p className="text-sm font-semibold">{words.photoTitle}</p>
           <div className="grid gap-2 sm:grid-cols-2">
-            <SheetPhotoButton label="Photo of the sheet at your unit" onReading={(reading) => applyReading("poster", reading)} />
-            <SheetPhotoButton label="Photo or screenshot from IReV" onReading={(reading) => applyReading("irev", reading)} />
+            <SheetPhotoButton label={words.photoPoster} onReading={(reading) => applyReading("poster", reading)} />
+            <SheetPhotoButton label={words.photoIrev} onReading={(reading) => applyReading("irev", reading)} />
           </div>
           {(["poster", "irev"] as const).map((side) => {
             const notice = aiNotices[side];
@@ -327,22 +320,15 @@ export function ResultCheck({ unitCode, photoReading }: Props) {
             return (
               <div key={side} className="space-y-1 rounded-xl bg-amber-50 p-3 text-sm text-amber-950" role="status">
                 <p>
-                  <strong>{`AI read ${notice.filled} figures from the ${SIDE_LABELS[side]}.`}</strong>{" "}
-                  They&apos;re highlighted. Compare each one with the sheet and correct any mistakes before
-                  you check.
+                  <strong>{words.aiRead(notice.filled, side)}</strong> {words.aiHighlighted}
                 </p>
                 {notice.unreadable > 0 ? (
                   <p>
-                    {notice.unreadable === 1
-                      ? "1 figure couldn't be read clearly and was left blank. Type it in if you can read it."
-                      : `${notice.unreadable} figures couldn't be read clearly and were left blank. Type them in if you can read them.`}
+                    {text.common.aiUnreadable(notice.unreadable)} {words.aiTypeIn}
                   </p>
                 ) : null}
                 {notice.otherUnit ? (
-                  <p className="font-semibold text-red-800">
-                    This sheet shows polling unit {notice.otherUnit}, not your unit {unitCode}. Make sure it&apos;s the
-                    right sheet.
-                  </p>
+                  <p className="font-semibold text-red-800">{words.aiOtherUnit(notice.otherUnit, unitCode)}</p>
                 ) : null}
               </div>
             );
@@ -352,31 +338,31 @@ export function ResultCheck({ unitCode, photoReading }: Props) {
 
       <div className="space-y-2">
         <div className="grid grid-cols-[minmax(0,1fr)_5.5rem_5.5rem] gap-2 text-[11px] font-bold uppercase tracking-[0.08em] text-on-surface-variant sm:grid-cols-[minmax(0,1fr)_8rem_8rem]">
-          <span>Party</span>
-          <span>At your unit</span>
-          <span>On IReV</span>
+          <span>{text.common.party}</span>
+          <span>{words.columns.poster}</span>
+          <span>{words.columns.irev}</span>
         </div>
 
         {rows.map((row, index) => (
           <div key={row.id} className="grid grid-cols-[minmax(0,1fr)_5.5rem_5.5rem] gap-2 sm:grid-cols-[minmax(0,1fr)_8rem_8rem]">
             <input
               className={`civic-input py-2.5!${aiClass(rowCell(row.id, "party"))}`}
-              aria-label={`Party ${index + 1} name`}
-              placeholder="Party"
+              aria-label={text.common.partyNameAria(index + 1)}
+              placeholder={text.common.party}
               autoCapitalize="characters"
               value={row.party}
               onChange={(event) => updateRow(row.id, { party: event.target.value })}
             />
             <input
               className={`civic-input py-2.5!${aiClass(rowCell(row.id, "poster"))}`}
-              aria-label={`Party ${index + 1} votes at your unit`}
+              aria-label={words.votesAria.poster(index + 1)}
               inputMode="numeric"
               value={row.poster}
               onChange={(event) => updateRow(row.id, { poster: event.target.value })}
             />
             <input
               className={`civic-input py-2.5!${aiClass(rowCell(row.id, "irev"))}`}
-              aria-label={`Party ${index + 1} votes on IReV`}
+              aria-label={words.votesAria.irev(index + 1)}
               inputMode="numeric"
               value={row.irev}
               onChange={(event) => updateRow(row.id, { irev: event.target.value })}
@@ -385,63 +371,63 @@ export function ResultCheck({ unitCode, photoReading }: Props) {
         ))}
 
         <button type="button" className="text-sm font-semibold text-primary underline underline-offset-4" onClick={addRow}>
-          + Add a party
+          {words.addParty}
         </button>
       </div>
 
       <div className="space-y-2">
-        <p className="field-label">Totals on the sheet</p>
-        {SHEET_FIELDS.map(({ key, label }) => (
+        <p className="field-label">{words.totalsTitle}</p>
+        {SHEET_FIELDS.map(({ key }) => {
+          const label = text.checks.fieldTitles[key];
+          return (
           <div key={key} className="grid grid-cols-[minmax(0,1fr)_5.5rem_5.5rem] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_8rem_8rem]">
             <span className="text-sm">{label}</span>
             <input
               className={`civic-input py-2.5!${aiClass(fieldCell(key, "poster"))}`}
-              aria-label={`${label} at your unit`}
+              aria-label={words.fieldAria.poster(label)}
               inputMode="numeric"
               value={fields[key].poster}
               onChange={(event) => updateField(key, "poster", event.target.value)}
             />
             <input
               className={`civic-input py-2.5!${aiClass(fieldCell(key, "irev"))}`}
-              aria-label={`${label} on IReV`}
+              aria-label={words.fieldAria.irev(label)}
               inputMode="numeric"
               value={fields[key].irev}
               onChange={(event) => updateField(key, "irev", event.target.value)}
             />
           </div>
-        ))}
+          );
+        })}
       </div>
 
       <div className="flex flex-wrap gap-3">
         <button type="button" className="primary-button px-6 py-3 font-bold" onClick={runCheck}>
-          Check the figures
+          {words.check}
         </button>
         <button type="button" className="ghost-button px-6 py-3 font-bold" onClick={reset}>
-          Clear
+          {words.clear}
         </button>
       </div>
 
       <div aria-live="polite">
         {formError ? (
           <p role="alert" className="text-sm font-semibold text-red-700">
-            {formError}
+            {formError.kind === "unnamed" ? words.formErrors.unnamed(formError.rows) : words.formErrors.empty}
           </p>
         ) : null}
 
         {report ? (
           <div className={`space-y-4 rounded-2xl p-5 ${good ? "bg-secondary-container" : "bg-red-50"}`}>
             <p className={`font-display text-lg font-black ${good ? "text-primary" : "text-red-800"}`}>
-              {verdictText(report)}
+              {verdictText(report, text)}
             </p>
-            <IssueList title="Differences between the two records" issues={report.comparisonIssues} />
-            <IssueList title="Problems on the sheet from your unit" issues={report.posterIssues} />
-            <IssueList title="Problems on the IReV upload" issues={report.irevIssues} />
-            <IssueList title="Not checked" issues={report.notes} />
+            <IssueList title={words.lists.comparison} issues={report.comparisonIssues} />
+            <IssueList title={words.lists.poster} issues={report.posterIssues} />
+            <IssueList title={words.lists.irev} issues={report.irevIssues} />
+            <IssueList title={words.lists.notes} issues={report.notes} />
             {!good && report.verdict !== "invalid-input" ? (
-              <p className="text-sm leading-relaxed">
-                Check that you copied each figure correctly first. If the difference is real, keep your
-                photo of the posted sheet and share it with an accredited observer group.
-              </p>
+              <p className="text-sm leading-relaxed">{words.advice}</p>
             ) : null}
             {report.verdict === "invalid-input" ? null : aiFilled.size > 0 ? (
               // AI misreads happen on corrected figures (seen in real-photo tests), and a
@@ -449,22 +435,19 @@ export function ResultCheck({ unitCode, photoReading }: Props) {
               // has compared every AI-filled figure with the sheet.
               <div className="space-y-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
                 <p>
-                  {aiFilled.size === 1
-                    ? "1 box filled in by AI is still highlighted."
-                    : `${aiFilled.size} boxes filled in by AI are still highlighted.`}{" "}
-                  Compare them with the sheet before you trust or share this result.
+                  {text.common.aiPending(aiFilled.size)} {words.aiPendingAfter}
                 </p>
                 <button
                   type="button"
                   className="ghost-button px-5 py-2 text-sm font-bold"
                   onClick={() => setAiFilled(new Set())}
                 >
-                  I&apos;ve checked them against the sheet
+                  {words.aiConfirm}
                 </button>
               </div>
             ) : (
               <button type="button" className="ghost-button px-5 py-2 text-sm font-bold" onClick={shareOnWhatsApp}>
-                Share on WhatsApp
+                {text.common.share}
               </button>
             )}
           </div>
@@ -475,13 +458,14 @@ export function ResultCheck({ unitCode, photoReading }: Props) {
 }
 
 function IssueList({ title, issues }: { title: string; issues: Issue[] }) {
+  const { text } = useLanguage();
   if (issues.length === 0) return null;
   return (
     <div className="space-y-1">
       <p className="field-label">{title}</p>
       <ul className="list-disc space-y-1 pl-5 text-sm">
         {issues.map((issue, index) => (
-          <li key={`${issue.code}-${issue.field ?? index}`}>{issue.message}</li>
+          <li key={`${issue.code}-${issue.field ?? index}`}>{issueText(text, issue)}</li>
         ))}
       </ul>
     </div>

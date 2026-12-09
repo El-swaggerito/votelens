@@ -130,7 +130,22 @@ Next.js 16 (App Router), React 19, TypeScript strict, Tailwind v4 (design tokens
    old `/register` and `/dashboard/*` links to `/follow`. `/follow` removes the old sign-in's
    localStorage keys (`votelens.local-auth.users` / `.session`) on load. The home page still hotlinks
    two AI-generated images from `lh3.googleusercontent.com`: move them into `public/` or drop them.
-6. Hausa, Yoruba, Igbo translations of `/follow`.
+6. Hausa, Yoruba, Igbo, part 1 (9 Dec 2026). **DRAFTS, not reviewed by native speakers; get each
+   checked before promoting them** (set `reviewed: true` in `lib/followmyvote/i18n/index.ts`
+   only after review).
+   - Covered: `/follow` intro, countdown, step 1 (incl. code errors via `CodeError.reason`), step 2
+     checklist, step 4 card, reminder sign-up, footer. Dictionaries are in `lib/followmyvote/i18n/`.
+     `en.ts` is the source; it reuses the English in `calendar.ts` and `readiness.ts`. A test makes
+     every language match its keys.
+   - The language picker is in `FollowHeader` (`components/follow/language.tsx`). The choice is kept
+     in localStorage, the page renders in English first and the browser language is never
+     auto-applied. Unreviewed languages show a draft notice with a "Switch to English" button.
+   - Dates use CLDR month and weekday names stored in each dictionary (`formatDate`): browsers
+     often lack ha/yo/ig Intl data. Fonts load the `latin-ext` and `vietnamese` subsets for
+     ɓ ɗ ƙ ƴ ẹ ọ ṣ ị ụ.
+   - Still English (marked on the page): the result check, `/follow/collation`, integrity
+     messages, AI notices, the confirm and unsubscribe pages, emails, and the privacy notice.
+     Translating integrity messages needs Issue params rather than English sentences.
 7. ~~Collation entry~~ ward level done (9 Dec 2026): `/follow/collation` (`CollationCheck.tsx`,
    logic in `lib/followmyvote/collationForm.ts`). The person enters the ward totals announced at the
    collation centre, then each unit's EC8A figures from IReV, typed or read from a photo. It shows

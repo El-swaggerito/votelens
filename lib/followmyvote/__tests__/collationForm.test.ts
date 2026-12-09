@@ -61,7 +61,7 @@ describe("buildCollation", () => {
     const built = buildCollation(
       draft({ parties: [{ id: 1, name: "AAA", announced: "120" }, { id: 2, name: "BBB", announced: "90" }] }),
     );
-    if (!built.ok) throw new Error(built.errors.join());
+    if (!built.ok) throw new Error(built.errors.map((e) => e.message).join());
     const issues = checkCollation(built.check).issues;
     expect(issues).toEqual([
       expect.objectContaining({ code: "COLLATION_BELOW_UNIT_SUM", severity: "error", expected: 150, actual: 120 }),
@@ -72,7 +72,7 @@ describe("buildCollation", () => {
     const built = buildCollation(
       draft({ parties: [{ id: 1, name: "AAA", announced: "150" }, { id: 2, name: "BBB", announced: "" }] }),
     );
-    if (!built.ok) throw new Error(built.errors.join());
+    if (!built.ok) throw new Error(built.errors.map((e) => e.message).join());
     const issues = checkCollation(built.check).issues;
     expect(issues.filter(isProblem)).toEqual([]);
     expect(issues).toEqual([expect.objectContaining({ code: "NOT_CHECKED", message: expect.stringContaining("BBB") })]);
@@ -88,7 +88,7 @@ describe("buildCollation", () => {
         ],
       }),
     );
-    if (!built.ok) throw new Error(built.errors.join());
+    if (!built.ok) throw new Error(built.errors.map((e) => e.message).join());
     const issues = checkCollation(built.check).issues;
     expect(issues).toContainEqual(expect.objectContaining({ code: "COLLATION_MISMATCH", severity: "warning" }));
     expect(issues).toContainEqual(expect.objectContaining({ code: "NOT_CHECKED", field: "votes.AAA" }));
@@ -98,7 +98,7 @@ describe("buildCollation", () => {
     const built = buildCollation(
       draft({ expectedUnits: "2", parties: [{ id: 1, name: "AAA", announced: "170" }, { id: 2, name: "BBB", announced: "90" }] }),
     );
-    if (!built.ok) throw new Error(built.errors.join());
+    if (!built.ok) throw new Error(built.errors.map((e) => e.message).join());
     expect(checkCollation(built.check).issues).toEqual([
       expect.objectContaining({ code: "COLLATION_MISMATCH", severity: "error", expected: 150, actual: 170 }),
     ]);
@@ -122,7 +122,7 @@ describe("buildCollation", () => {
     });
     expect(built.ok).toBe(false);
     if (built.ok) return;
-    expect(built.errors).toEqual([
+    expect(built.errors.map((error) => error.message)).toEqual([
       "Give party row 3 a name, or clear its figures.",
       "Each party should be listed once (AAA appears twice).",
       "Some announced figures aren't whole numbers.",
@@ -137,9 +137,12 @@ describe("buildCollation", () => {
 
   it("asks for a ward, parties and units on an empty form", () => {
     const built = buildCollation({ wardCode: "", expectedUnits: "", parties: [], units: [] });
-    expect(built).toEqual({
-      ok: false,
-      errors: ["Enter the ward code.", "Add at least one party.", "Add at least one polling unit."],
-    });
+    expect(built.ok).toBe(false);
+    if (built.ok) return;
+    expect(built.errors.map((error) => error.message)).toEqual([
+      "Enter the ward code.",
+      "Add at least one party.",
+      "Add at least one polling unit.",
+    ]);
   });
 });

@@ -1,5 +1,5 @@
 import { normalizeParty, type CollationCheck, type ResultSheet } from "./integrity";
-import { parsePollingUnitCode, parseWardCode } from "./pollingUnit";
+import { parsePollingUnitCode, parseWardCode, type CodeError } from "./pollingUnit";
 
 /**
  * The ward collation check form: what a voter or observer typed, turned into
@@ -26,9 +26,28 @@ export type CollationDraft = {
   units: CollationUnit[];
 };
 
+/** Why the form can't be checked yet: `message` in English, the rest for translation. */
+export type CollationError = { message: string } & (
+  | { kind: "ward"; error: CodeError }
+  | { kind: "no-party" }
+  | { kind: "unnamed-party"; rows: number[] }
+  | { kind: "duplicate-party"; parties: string[] }
+  | { kind: "bad-announced" }
+  | { kind: "no-announced" }
+  | { kind: "no-units" }
+  | { kind: "unit-no-code"; unit: number }
+  | { kind: "unit-bad-code"; unit: number; error: CodeError }
+  | { kind: "unit-other-ward"; code: string; ward: string }
+  | { kind: "unit-twice"; code: string; first: number; second: number }
+  | { kind: "unit-bad-number"; unit: number }
+  | { kind: "unit-empty"; unit: number }
+  | { kind: "expected-bad" }
+  | { kind: "expected-too-few"; entered: number; expected: number }
+);
+
 export type BuiltCollation =
   | { ok: true; ward: string; check: CollationCheck }
-  | { ok: false; errors: string[] };
+  | { ok: false; errors: CollationError[] };
 
 /** "" means "not entered"; anything else must be a whole number, else NaN. */
 export function parseCount(value: string): number | undefined {
@@ -49,10 +68,10 @@ function listNumbers(numbers: number[]) {
 }
 
 export function buildCollation(draft: CollationDraft): BuiltCollation {
-  const errors: string[] = [];
+  const errors: CollationError[] = [];
 
   const ward = parseWardCode(draft.wardCode);
-  if (!ward.ok) errors.push(ward.error);
+  if (!ward.ok) errors.push({ kind: "ward", error: ward, message: ward.error });
 
   // Parties: named rows only; unnamed rows with figures are a mistake.
   const named = draft.parties.filter((party) => party.name.trim());
@@ -62,9 +81,13 @@ export function buildCollation(draft: CollationDraft): BuiltCollation {
       ? [index + 1]
       : [],
   );
-  if (named.length === 0) errors.push("Add at least one party.");
+  if (named.length === 0) errors.push({ kind: "no-party", message: "Add at least one party." });
   if (unnamedWithFigures.length > 0) {
-    errors.push(`Give party row ${listNumbers(unnamedWithFigures)} a name, or clear its figures.`);
+    errors.push({
+      kind: "unnamed-party",
+      rows: unnamedWithFigures,
+      message: `Give party row ${listNumbers(unnamedWithFigures)} a name, or clear its figures.`,
+    });
   }
   const seenParties = new Set<string>();
   const duplicateParties = new Set<string>();
@@ -74,7 +97,11 @@ export function buildCollation(draft: CollationDraft): BuiltCollation {
     seenParties.add(key);
   }
   if (duplicateParties.size > 0) {
-    errors.push(`Each party should be listed once (${[...duplicateParties].join(", ")} appears twice).`);
+    errors.push({
+      kind: "duplicate-party",
+      parties: [...duplicateParties],
+      message: `Each party should be listed once (${[...duplicateParties].join(", ")} appears twice).`,
+    });
   }
 
   // Announced ward totals.
@@ -87,29 +114,49 @@ export function buildCollation(draft: CollationDraft): BuiltCollation {
     else if (Number.isNaN(count)) badAnnounced = true;
     else announced[party.name] = count;
   }
-  if (badAnnounced) errors.push("Some announced figures aren't whole numbers.");
+  if (badAnnounced) {
+    errors.push({ kind: "bad-announced", message: "Some announced figures aren't whole numbers." });
+  }
   if (named.length > 0 && Object.keys(announced).length === 0 && !badAnnounced) {
-    errors.push("Enter at least one announced ward figure.");
+    errors.push({ kind: "no-announced", message: "Enter at least one announced ward figure." });
   }
 
   // Polling units.
-  if (draft.units.length === 0) errors.push("Add at least one polling unit.");
+  if (draft.units.length === 0) {
+    errors.push({ kind: "no-units", message: "Add at least one polling unit." });
+  }
   const children: ResultSheet[] = [];
   const seenUnits = new Map<string, number>();
   draft.units.forEach((unit, index) => {
     const number = index + 1;
     const parsed = parsePollingUnitCode(unit.code);
     if (!unit.code.trim()) {
-      errors.push(`Polling unit ${number} needs its code.`);
+      errors.push({ kind: "unit-no-code", unit: number, message: `Polling unit ${number} needs its code.` });
     } else if (!parsed.ok) {
-      errors.push(`Polling unit ${number}: ${parsed.error}`);
+      errors.push({
+        kind: "unit-bad-code",
+        unit: number,
+        error: parsed,
+        message: `Polling unit ${number}: ${parsed.error}`,
+      });
     } else {
       if (ward.ok && !parsed.normalized.startsWith(`${ward.normalized}/`)) {
-        errors.push(`Polling unit ${parsed.normalized} isn't in ward ${ward.normalized}.`);
+        errors.push({
+          kind: "unit-other-ward",
+          code: parsed.normalized,
+          ward: ward.normalized,
+          message: `Polling unit ${parsed.normalized} isn't in ward ${ward.normalized}.`,
+        });
       }
       const earlier = seenUnits.get(parsed.normalized);
       if (earlier !== undefined) {
-        errors.push(`Polling unit ${parsed.normalized} is entered twice (${earlier} and ${number}).`);
+        errors.push({
+          kind: "unit-twice",
+          code: parsed.normalized,
+          first: earlier,
+          second: number,
+          message: `Polling unit ${parsed.normalized} is entered twice (${earlier} and ${number}).`,
+        });
       }
       seenUnits.set(parsed.normalized, number);
     }
@@ -123,9 +170,15 @@ export function buildCollation(draft: CollationDraft): BuiltCollation {
       else if (Number.isNaN(count)) bad = true;
       else votes[party.name] = count;
     }
-    if (bad) errors.push(`Polling unit ${number} has figures that aren't whole numbers.`);
+    if (bad) {
+      errors.push({
+        kind: "unit-bad-number",
+        unit: number,
+        message: `Polling unit ${number} has figures that aren't whole numbers.`,
+      });
+    }
     if (named.length > 0 && Object.keys(votes).length === 0 && !bad) {
-      errors.push(`Polling unit ${number} has no figures yet.`);
+      errors.push({ kind: "unit-empty", unit: number, message: `Polling unit ${number} has no figures yet.` });
     }
     children.push({
       source: "other",
@@ -137,11 +190,17 @@ export function buildCollation(draft: CollationDraft): BuiltCollation {
 
   const expected = parseCount(draft.expectedUnits);
   if (expected !== undefined && (Number.isNaN(expected) || expected === 0)) {
-    errors.push("The number of polling units in the ward should be a whole number above 0.");
+    errors.push({
+      kind: "expected-bad",
+      message: "The number of polling units in the ward should be a whole number above 0.",
+    });
   } else if (expected !== undefined && expected < draft.units.length) {
-    errors.push(
-      `You entered ${draft.units.length} polling units, more than the ${expected} you said the ward has.`,
-    );
+    errors.push({
+      kind: "expected-too-few",
+      entered: draft.units.length,
+      expected,
+      message: `You entered ${draft.units.length} polling units, more than the ${expected} you said the ward has.`,
+    });
   }
 
   if (errors.length > 0 || !ward.ok) return { ok: false, errors };

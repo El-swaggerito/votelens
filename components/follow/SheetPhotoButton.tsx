@@ -3,6 +3,25 @@
 import { Camera } from "lucide-react";
 import { useRef, useState, type ChangeEvent } from "react";
 import type { SheetReading } from "../../lib/followmyvote/sheetReader";
+import { useLanguage } from "./language";
+
+type PhotoError = "open" | "network" | "notSheet" | "unreadable" | "rateLimited" | "tooBig" | "generic";
+
+/** The server's error code, as a message key (so it follows the page's language). */
+function errorFor(code: string | undefined): PhotoError {
+  switch (code) {
+    case "not_a_sheet":
+      return "notSheet";
+    case "unreadable":
+      return "unreadable";
+    case "rate_limited":
+      return "rateLimited";
+    case "invalid_image":
+      return "tooBig";
+    default:
+      return "generic";
+  }
+}
 
 /** Long side in pixels: enough for handwritten digits, small enough for slow data. */
 const MAX_SIDE = 1800;
@@ -36,7 +55,8 @@ type Props = {
 export function SheetPhotoButton({ label, onReading }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { text } = useLanguage();
+  const [error, setError] = useState<PhotoError | null>(null);
 
   async function handleFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -50,7 +70,7 @@ export function SheetPhotoButton({ label, onReading }: Props) {
       try {
         image = await toJpegDataUrl(file);
       } catch {
-        setError("We couldn't open that photo. Try another one, or type the figures in.");
+        setError("open");
         return;
       }
 
@@ -60,16 +80,16 @@ export function SheetPhotoButton({ label, onReading }: Props) {
         body: JSON.stringify({ image }),
       });
       const body = (await response.json().catch(() => ({}))) as {
-        error?: string;
+        code?: string;
         reading?: SheetReading;
       };
       if (!response.ok || !body.reading) {
-        setError(body.error ?? "We couldn't read that photo. Type the figures in instead.");
+        setError(errorFor(body.code));
         return;
       }
       onReading(body.reading);
     } catch {
-      setError("We couldn't reach VoteLens. Check your connection, or type the figures in.");
+      setError("network");
     } finally {
       setBusy(false);
     }
@@ -84,12 +104,12 @@ export function SheetPhotoButton({ label, onReading }: Props) {
         disabled={busy}
       >
         <Camera aria-hidden className="h-4 w-4" />
-        {busy ? "Reading the photo…" : label}
+        {busy ? text.photo.reading : label}
       </button>
       <input ref={inputRef} type="file" accept="image/*" className="sr-only" tabIndex={-1} onChange={handleFile} aria-hidden />
       {error ? (
         <p role="alert" className="text-xs font-semibold text-red-700">
-          {error}
+          {text.photo.errors[error]}
         </p>
       ) : null}
     </div>

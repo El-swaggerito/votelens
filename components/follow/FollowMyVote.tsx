@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { parsePollingUnitCode, type ParsedPollingUnit } from "../../lib/followmyvote/pollingUnit";
 import { UNIT_STORAGE_KEY, readStored, removeStored, writeStored } from "./browserStorage";
 import { FollowHeader } from "./FollowHeader";
-import { DraftNotice, EnglishOnlyNote, LanguageProvider, useLanguage } from "./language";
+import { DraftNotice, LanguageProvider, useLanguage } from "./language";
 import { ElectionCountdown } from "./ElectionCountdown";
 import { PollingUnitStep } from "./PollingUnitStep";
 import { ReadinessChecklist } from "./ReadinessChecklist";
@@ -87,10 +87,7 @@ function FollowMyVotePage({ reminderChannels, photoReading }: Props) {
 
         <PollingUnitStep unit={unit} onChange={handleUnitChange} />
         <ReadinessChecklist />
-        <div className="space-y-3">
-          <EnglishOnlyNote />
-          <ResultCheck unitCode={unit?.normalized ?? null} photoReading={photoReading} />
-        </div>
+        <ResultCheck unitCode={unit?.normalized ?? null} photoReading={photoReading} />
         <section
           className="dashboard-card shadow-civilized space-y-3 p-5 sm:p-8"
           aria-labelledby="collation-heading"
@@ -100,7 +97,6 @@ function FollowMyVotePage({ reminderChannels, photoReading }: Props) {
             {text.collationCard.title}
           </h2>
           <p className="text-sm leading-relaxed text-on-surface-variant">{text.collationCard.body}</p>
-          <EnglishOnlyNote message={text.collationCard.englishOnlyPage} />
           <Link href="/follow/collation" className="primary-button inline-flex px-6 py-3 font-bold">
             {text.collationCard.cta}
           </Link>

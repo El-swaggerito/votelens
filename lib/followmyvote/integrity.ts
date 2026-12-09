@@ -49,10 +49,33 @@ export type IssueCode =
   | "INCOMPLETE_COVERAGE"
   | "NOT_CHECKED";
 
+/**
+ * The facts behind an issue's message, so the page can say the same thing in
+ * another language (lib/followmyvote/i18n). `message` stays the English text.
+ */
+export type IssueDetail =
+  | { kind: "invalid-field"; field: NumericField }
+  | { kind: "invalid-party"; party: string }
+  | { kind: "no-votes" }
+  | { kind: "sheet-partial"; parties: string[] }
+  | { kind: "valid-total"; sum: number; total: number; lowerBound: boolean }
+  | { kind: "cast-total"; valid: number; rejected: number; sum: number; total: number; lowerBound: boolean }
+  | { kind: "overvoting"; cast: number; accredited: number; lowerBound: boolean }
+  | { kind: "accredited-over-registered"; accredited: number; registered: number }
+  | { kind: "party-mismatch"; party: string; expected: number; actual: number; reference: ResultSource; candidate: ResultSource }
+  | { kind: "field-mismatch"; field: NumericField; expected: number; actual: number; reference: ResultSource; candidate: ResultSource }
+  | { kind: "compare-unread"; parties: string[] }
+  | { kind: "coverage"; counted: number; expected: number }
+  | { kind: "collation-below"; party: string; level: CollationLevel; announced: number; sum: number; final: boolean }
+  | { kind: "collation-above"; party: string; level: CollationLevel; announced: number; sum: number; final: boolean }
+  | { kind: "collation-unit-blank"; party: string; units: number }
+  | { kind: "collation-not-entered"; parties: string[] };
+
 export type Issue = {
   code: IssueCode;
   severity: IssueSeverity;
   message: string;
+  detail: IssueDetail;
   field?: string;
   expected?: number;
   actual?: number;
@@ -109,7 +132,7 @@ const NUMERIC_FIELDS = [
   "totalVotesCast",
 ] as const;
 
-type NumericField = (typeof NUMERIC_FIELDS)[number];
+export type NumericField = (typeof NUMERIC_FIELDS)[number];
 
 const FIELD_LABELS: Record<NumericField, string> = {
   registeredVoters: "registered voters",
@@ -131,6 +154,7 @@ export function checkResultSheet(sheet: ResultSheet): Issue[] {
         severity: "error",
         field,
         message: `The ${FIELD_LABELS[field]} figure must be a whole number of zero or more.`,
+        detail: { kind: "invalid-field", field },
       });
     }
   }
@@ -142,6 +166,7 @@ export function checkResultSheet(sheet: ResultSheet): Issue[] {
         severity: "error",
         field: `votes.${normalizeParty(party)}`,
         message: `The figure for ${normalizeParty(party)} must be a whole number of zero or more.`,
+        detail: { kind: "invalid-party", party: normalizeParty(party) },
       });
     }
   }
@@ -158,6 +183,7 @@ export function checkResultSheet(sheet: ResultSheet): Issue[] {
       code: "NO_VOTES",
       severity: "warning",
       message: "No party figures were entered, so the sheet cannot be checked.",
+      detail: { kind: "no-votes" },
     });
     return issues;
   }
@@ -173,6 +199,7 @@ export function checkResultSheet(sheet: ResultSheet): Issue[] {
       code: "NOT_CHECKED",
       severity: "info",
       message: `No figure was entered for ${listParties(unread)}, so the totals could only be partly checked.`,
+      detail: { kind: "sheet-partial", parties: unread },
     });
   }
 
@@ -189,6 +216,7 @@ export function checkResultSheet(sheet: ResultSheet): Issue[] {
       message: partial
         ? `The party figures entered already add up to ${partySum}, more than the ${sheet.totalValidVotes} total valid votes on the sheet.`
         : `The party figures add up to ${partySum}, but the sheet says total valid votes is ${sheet.totalValidVotes}.`,
+      detail: { kind: "valid-total", sum: partySum, total: sheet.totalValidVotes, lowerBound: partial },
     });
   }
 
@@ -210,6 +238,14 @@ export function checkResultSheet(sheet: ResultSheet): Issue[] {
         message: validIsLowerBound
           ? `Valid votes entered (${validVotes}) plus rejected votes (${sheet.rejectedVotes}) already make ${expectedCast}, more than the ${sheet.totalVotesCast} total votes cast on the sheet.`
           : `Valid votes (${validVotes}) plus rejected votes (${sheet.rejectedVotes}) make ${expectedCast}, but the sheet says total votes cast is ${sheet.totalVotesCast}.`,
+        detail: {
+          kind: "cast-total",
+          valid: validVotes,
+          rejected: sheet.rejectedVotes,
+          sum: expectedCast,
+          total: sheet.totalVotesCast,
+          lowerBound: validIsLowerBound,
+        },
       });
     }
   }
@@ -229,6 +265,7 @@ export function checkResultSheet(sheet: ResultSheet): Issue[] {
       expected: sheet.accreditedVoters,
       actual: votesCast,
       message: `${castIsLowerBound ? "At least " : ""}${votesCast} votes were cast but only ${sheet.accreditedVoters} voters were accredited. Votes cast must not exceed accredited voters.`,
+      detail: { kind: "overvoting", cast: votesCast, accredited: sheet.accreditedVoters, lowerBound: castIsLowerBound },
     });
   }
 
@@ -243,6 +280,11 @@ export function checkResultSheet(sheet: ResultSheet): Issue[] {
       expected: sheet.registeredVoters,
       actual: sheet.accreditedVoters,
       message: `${sheet.accreditedVoters} voters were accredited but only ${sheet.registeredVoters} are registered at this unit.`,
+      detail: {
+        kind: "accredited-over-registered",
+        accredited: sheet.accreditedVoters,
+        registered: sheet.registeredVoters,
+      },
     });
   }
 
@@ -285,6 +327,7 @@ export function compareResultSheets(reference: ResultSheet, candidate: ResultShe
         expected,
         actual,
         message: `${party}: ${expected} on the ${sourceLabel(reference.source)}, ${actual} on the ${sourceLabel(candidate.source)}.`,
+        detail: { kind: "party-mismatch", party, expected, actual, reference: reference.source, candidate: candidate.source },
       });
     }
   }
@@ -300,6 +343,7 @@ export function compareResultSheets(reference: ResultSheet, candidate: ResultShe
         expected,
         actual,
         message: `${capitalize(FIELD_LABELS[field])}: ${expected} on the ${sourceLabel(reference.source)}, ${actual} on the ${sourceLabel(candidate.source)}.`,
+        detail: { kind: "field-mismatch", field, expected, actual, reference: reference.source, candidate: candidate.source },
       });
     }
   }
@@ -311,6 +355,7 @@ export function compareResultSheets(reference: ResultSheet, candidate: ResultShe
       code: "NOT_CHECKED",
       severity: "info",
       message: `${listParties([...unread].sort())} could not be compared: a figure was left blank on one of the records.`,
+      detail: { kind: "compare-unread", parties: [...unread].sort() },
     });
   }
 
@@ -371,6 +416,7 @@ export function checkCollation(check: CollationCheck): CollationReport {
       expected: check.expectedChildren,
       actual: counted,
       message: `Only ${counted} of ${check.expectedChildren} units are included, so higher announced figures may come from units not yet seen.`,
+      detail: { kind: "coverage", counted, expected: check.expectedChildren ?? counted },
     });
   }
 
@@ -410,6 +456,7 @@ export function checkCollation(check: CollationCheck): CollationReport {
         field: `votes.${party}`,
         actual: missing,
         message: `${party}: ${missing === 1 ? "1 unit has" : `${missing} units have`} no figure, so its total was only partly checked.`,
+        detail: { kind: "collation-unit-blank", party, units: missing },
       });
     }
     if (expected === actual) continue;
@@ -422,6 +469,7 @@ export function checkCollation(check: CollationCheck): CollationReport {
         expected,
         actual,
         message: `${party}: the announced ${check.level} total (${actual}) is lower than the ${expected} votes in the units counted${complete === true ? "" : " so far"}.`,
+        detail: { kind: "collation-below", party, level: check.level, announced: actual, sum: expected, final: complete === true },
       });
     } else {
       // Higher than the sum is only certain once every unit and figure is in.
@@ -433,6 +481,7 @@ export function checkCollation(check: CollationCheck): CollationReport {
         expected,
         actual,
         message: `${party}: the announced ${check.level} total (${actual}) is higher than the ${expected} votes in the units counted${certain ? "" : " so far"}.`,
+        detail: { kind: "collation-above", party, level: check.level, announced: actual, sum: expected, final: certain },
       });
     }
   }
@@ -442,6 +491,7 @@ export function checkCollation(check: CollationCheck): CollationReport {
       code: "NOT_CHECKED",
       severity: "info",
       message: `No announced figure was entered for ${listParties(skipped)}, so ${skipped.length === 1 ? "it was" : "they were"} not checked.`,
+      detail: { kind: "collation-not-entered", parties: skipped },
     });
   }
 

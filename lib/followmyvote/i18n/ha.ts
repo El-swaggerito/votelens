@@ -1,4 +1,5 @@
 import type { FollowText } from "./en";
+import { haTools } from "./tools.ha";
 
 /**
  * Hausa. DRAFT: machine-assisted, not yet reviewed by a native speaker.
@@ -13,7 +14,6 @@ export const ha: FollowText = {
   picker: { label: "Harshe" },
   draftNotice:
     "Wannan fassarar Hausa daftari ce, kuma har yanzu mai jin Hausa bai duba ta ba. Idan wani abu bai fito fili ba, ku koma Turanci.",
-  englishOnly: "Wannan sashe yana cikin Turanci a yanzu; fassararsa tana nan tafe.",
 
   hero: {
     kicker: "Babban zaɓen 2027",
@@ -128,7 +128,6 @@ export const ha: FollowText = {
     title: "Ku duba jimillar mazaɓarku",
     body: "Ana haɗa sakamakon rumfunan zaɓe a cibiyar tattara sakamakon mazaɓa. INEC ba za ta wallafa jimillar mazaɓa a IReV a 2027 ba, don haka ku kwatanta jimillar da aka sanar a cibiyar da takardun sakamakon rumfunan mazaɓarku a IReV.",
     cta: "Duba jimillar mazaɓa",
-    englishOnlyPage: "Shafin duba mazaɓa yana cikin Turanci a yanzu.",
   },
 
   alerts: {
@@ -161,4 +160,6 @@ export const ha: FollowText = {
 
   footer:
     "VoteLens aikin al'umma ne mai zaman kansa kuma ba shi da alaƙa da INEC. Bayanan hukuma daga INEC suke; ku yi amfani da mahaɗan INEC da ke wannan shafin don tabbatar da duk wani muhimmin abu.",
+
+  ...haTools,
 };

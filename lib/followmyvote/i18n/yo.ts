@@ -1,4 +1,5 @@
 import type { FollowText } from "./en";
+import { yoTools } from "./tools.yo";
 
 /**
  * Yorùbá. DRAFT: machine-assisted, not yet reviewed by a native speaker.
@@ -13,7 +14,6 @@ export const yo: FollowText = {
   picker: { label: "Èdè" },
   draftNotice:
     "Ìtúmọ̀ Yorùbá yìí jẹ́ àkọ́kọ́, ẹni tó gbọ́ Yorùbá dáadáa kò tíì yẹ̀ ẹ́ wò. Tí ohunkóhun kò bá yé ọ, yí padà sí Gẹ̀ẹ́sì.",
-  englishOnly: "Apá yìí wà ní Gẹ̀ẹ́sì fún báyìí; ìtúmọ̀ rẹ̀ ń bọ̀.",
 
   hero: {
     kicker: "Ìdìbò gbogbogbò 2027",
@@ -128,7 +128,6 @@ export const yo: FollowText = {
     title: "Ṣàyẹ̀wò àpapọ̀ èsì wọ́ọ̀dù rẹ",
     body: "Wọ́n máa ń ṣírò èsì gbogbo ibùdó ìdìbò pọ̀ ní ibùdó àkójọ èsì wọ́ọ̀dù. INEC kò ní tẹ àpapọ̀ èsì wọ́ọ̀dù jáde lórí IReV ní 2027, nítorí náà fi àpapọ̀ tí wọ́n kéde níbẹ̀ wé àwọn ìwé èsì ibùdó ìdìbò wọ́ọ̀dù rẹ lórí IReV.",
     cta: "Ṣàyẹ̀wò àpapọ̀ wọ́ọ̀dù",
-    englishOnlyPage: "Ojú ewé àyẹ̀wò wọ́ọ̀dù wà ní Gẹ̀ẹ́sì fún báyìí.",
   },
 
   alerts: {
@@ -161,4 +160,6 @@ export const yo: FollowText = {
 
   footer:
     "VoteLens jẹ́ iṣẹ́ àwùjọ aládàáni, kò sì ní àjọṣe kankan pẹ̀lú INEC. Ìròyìn oníṣẹ́ ìjọba wá láti ọ̀dọ̀ INEC; lo àwọn ìjápọ̀ INEC lójú ewé yìí láti jẹ́rìí sí ohunkóhun tó ṣe pàtàkì.",
+
+  ...yoTools,
 };

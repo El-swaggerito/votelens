@@ -1,4 +1,5 @@
 import type { FollowText } from "./en";
+import { igTools } from "./tools.ig";
 
 /** Igbo. DRAFT: machine-assisted, not yet reviewed by a native speaker. */
 export const ig: FollowText = {
@@ -10,7 +11,6 @@ export const ig: FollowText = {
   picker: { label: "Asụsụ" },
   draftNotice:
     "Ntụgharị Igbo a bụ nke mbụ; onye na-asụ Igbo nke ọma eleghị ya anya. Ọ bụrụ na ihe ọ bụla edoghị anya, gbanwee gaa n'asụsụ Bekee.",
-  englishOnly: "Akụkụ a dị n'asụsụ Bekee ugbu a; ntụgharị ya na-abịa.",
 
   hero: {
     kicker: "Ntuli aka izugbe 2027",
@@ -125,7 +125,6 @@ export const ig: FollowText = {
     title: "Lelee mkpokọta wọọdụ gị",
     body: "A na-agbakọ nsonaazụ ebe ntuli aka niile n'ebe nchịkọta nsonaazụ wọọdụ. INEC agaghị ebipụta mkpokọta wọọdụ na IReV na 2027, ya mere tụnyere mkpokọta a mara ọkwa n'ebe nchịkọta ahụ na mpempe akwụkwọ nsonaazụ nke ebe ntuli aka dị na wọọdụ gị na IReV.",
     cta: "Lelee mkpokọta wọọdụ",
-    englishOnlyPage: "Ibe nlele wọọdụ dị n'asụsụ Bekee ugbu a.",
   },
 
   alerts: {
@@ -158,4 +157,6 @@ export const ig: FollowText = {
 
   footer:
     "VoteLens bụ ọrụ obodo nọọrọ onwe ya, ọ nweghịkwa njikọ ọ bụla na INEC. Ozi gọọmentị si n'aka INEC; jiri njikọ INEC dị na ibe a kwado ihe ọ bụla dị mkpa.",
+
+  ...igTools,
 };

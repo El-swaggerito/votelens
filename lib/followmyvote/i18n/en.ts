@@ -1,6 +1,7 @@
 import { ELECTION_CALENDAR } from "../calendar";
 import type { SubscriptionChannel } from "../subscription";
 import { READINESS_STEPS } from "../readiness";
+import { enTools } from "./tools.en";
 
 /**
  * English text for the /follow page. The source of truth for the other
@@ -19,8 +20,6 @@ export const en = {
   picker: { label: "Language" },
   /** Shown on every page in a translation nobody has reviewed yet. Empty for English. */
   draftNotice: "",
-  /** Shown above parts of the page that are still English only. Empty for English. */
-  englishOnly: "",
 
   hero: {
     kicker: "2027 general elections",
@@ -97,7 +96,6 @@ export const en = {
     title: "Check your ward's total",
     body: "Polling-unit results are added up at the ward collation centre. INEC will not publish ward totals on IReV in 2027, so compare the totals announced at the centre with your ward's polling-unit sheets on IReV.",
     cta: "Check a ward total",
-    englishOnlyPage: "",
   },
 
   alerts: {
@@ -129,6 +127,8 @@ export const en = {
 
   footer:
     "VoteLens is an independent civic project and is not affiliated with INEC. Official information comes from INEC; use the INEC links on this page to confirm anything important.",
+
+  ...enTools,
 };
 
 export type FollowText = typeof en;

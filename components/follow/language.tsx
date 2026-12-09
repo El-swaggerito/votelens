@@ -103,11 +103,3 @@ export function DraftNotice() {
     </div>
   );
 }
-
-/** Marks a part of the page that hasn't been translated yet. */
-export function EnglishOnlyNote({ message }: { message?: string }) {
-  const { text } = useLanguage();
-  const note = message ?? text.englishOnly;
-  if (!note) return null;
-  return <p className="rounded-xl bg-surface-container-low px-4 py-2 text-sm text-on-surface-variant">{note}</p>;
-}

@@ -1,3 +1,5 @@
+import type { CollationError } from "../collationForm";
+import type { Issue } from "../integrity";
 import type { CodeError } from "../pollingUnit";
 import { en, type FollowText } from "./en";
 import { ha } from "./ha";
@@ -47,6 +49,29 @@ export function codeErrorText(text: FollowText, error: CodeError) {
       return errors.partZero(error.part ?? 1);
     case "state":
       return errors.state;
+  }
+}
+
+/** A check's finding in the page's language. */
+export function issueText(text: FollowText, issue: Issue): string {
+  const render = text.checks.issue[issue.detail.kind] as (detail: Issue["detail"]) => string;
+  return render(issue.detail);
+}
+
+/** Why the ward form can't be checked yet, in the page's language. */
+export function collationErrorText(text: FollowText, error: CollationError): string {
+  const words = text.collation;
+  switch (error.kind) {
+    case "ward":
+      if (error.error.reason === "empty") return words.wardErrors.empty;
+      if (error.error.reason === "shape") return words.wardErrors.shape;
+      return codeErrorText(text, error.error);
+    case "unit-bad-code":
+      return words.unitCodeError(error.unit, codeErrorText(text, error.error));
+    default: {
+      const render = words.errors[error.kind] as (error: CollationError) => string;
+      return render(error);
+    }
   }
 }
 
