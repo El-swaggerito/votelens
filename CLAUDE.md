@@ -143,9 +143,13 @@ Next.js 16 (App Router), React 19, TypeScript strict, Tailwind v4 (design tokens
    - Dates use CLDR month and weekday names stored in each dictionary (`formatDate`): browsers
      often lack ha/yo/ig Intl data. Fonts load the `latin-ext` and `vietnamese` subsets for
      ɓ ɗ ƙ ƴ ẹ ọ ṣ ị ụ.
-   - Still English (marked on the page): the result check, `/follow/collation`, integrity
-     messages, AI notices, the confirm and unsubscribe pages, emails, and the privacy notice.
-     Translating integrity messages needs Issue params rather than English sentences.
+   - Part 2 (9 Dec 2026): the result check, `/follow/collation` (its own LanguageProvider via
+     `CollationCheckPage`), the photo button and every check finding. Each `Issue` carries a typed
+     `detail` and each `buildCollation` error a `kind`; `issueText` / `collationErrorText` render
+     them. `message` stays the English text, and a test makes English `issueText` equal it. The
+     tools' text is in `i18n/tools.<lang>.ts`. Photo errors map from the API's `code`.
+   - Still English: page `<title>`/meta, the confirm and unsubscribe pages, emails, and the
+     privacy notice.
 7. ~~Collation entry~~ ward level done (9 Dec 2026): `/follow/collation` (`CollationCheck.tsx`,
    logic in `lib/followmyvote/collationForm.ts`). The person enters the ward totals announced at the
    collation centre, then each unit's EC8A figures from IReV, typed or read from a photo. It shows

@@ -230,7 +230,8 @@ export const yoTools: ToolsText = {
     problems: "Ohun tí kò bára mu",
     notes: "A kò ṣàyẹ̀wò rẹ̀ tán",
     coverage: {
-      complete: (units) => `Gbogbo ibùdó ìdìbò ${units} inú wọ́ọ̀dù ló wà níbẹ̀.`,
+      complete: (units) =>
+        units === 1 ? "Ibùdó ìdìbò kan ṣoṣo tó wà nínú wọ́ọ̀dù ló wà níbẹ̀." : `Gbogbo ibùdó ìdìbò ${units} inú wọ́ọ̀dù ló wà níbẹ̀.`,
       partial: (counted, expected) => `Ibùdó ${counted} nínú ibùdó ${expected} inú wọ́ọ̀dù ló wà níbẹ̀.`,
       unknown:
         "Fi gbogbo ibùdó ìdìbò inú wọ́ọ̀dù kún un fún ìṣàyẹ̀wò kíkún. Tí o bá mọ iye wọn, tẹ ẹ́ lókè.",

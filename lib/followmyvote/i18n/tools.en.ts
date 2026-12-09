@@ -243,7 +243,8 @@ export const enTools = {
     problems: "What doesn't add up",
     notes: "Not fully checked",
     coverage: {
-      complete: (units: number) => `All ${units} polling units in the ward are included.`,
+      complete: (units: number) =>
+        units === 1 ? "The ward's only polling unit is included." : `All ${units} polling units in the ward are included.`,
       partial: (counted: number, expected: number) =>
         `${counted} of the ward's ${expected} polling units are included.`,
       unknown:

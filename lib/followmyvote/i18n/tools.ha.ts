@@ -234,7 +234,8 @@ export const haTools: ToolsText = {
     problems: "Abin da bai yi daidai ba",
     notes: "Ba a duba sosai ba",
     coverage: {
-      complete: (units) => `Dukan rumfuna ${units} na mazaɓar suna ciki.`,
+      complete: (units) =>
+        units === 1 ? "Rumfa ɗaya tilo ta mazaɓar tana ciki." : `Dukan rumfuna ${units} na mazaɓar suna ciki.`,
       partial: (counted, expected) => `Rumfuna ${counted} cikin ${expected} na mazaɓar suna ciki.`,
       unknown:
         "Ku ƙara kowace rumfa a mazaɓar don cikakken bincike. Idan kun san adadinsu, ku shigar da shi a sama.",

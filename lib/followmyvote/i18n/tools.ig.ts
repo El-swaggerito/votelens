@@ -234,7 +234,8 @@ export const igTools: ToolsText = {
     problems: "Ihe na-adakọghị",
     notes: "E leleghị ya nke ọma",
     coverage: {
-      complete: (units) => `Ebe ntuli aka ${units} niile dị na wọọdụ ahụ dị n'ime ya.`,
+      complete: (units) =>
+        units === 1 ? "Naanị ebe ntuli aka dị na wọọdụ ahụ dị n'ime ya." : `Ebe ntuli aka ${units} niile dị na wọọdụ ahụ dị n'ime ya.`,
       partial: (counted, expected) => `Ebe ntuli aka ${counted} n'ime ${expected} nke wọọdụ ahụ dị n'ime ya.`,
       unknown:
         "Tinye ebe ntuli aka ọ bụla dị na wọọdụ ahụ maka nlele zuru oke. Ọ bụrụ na ị ma ole ha dị, dee ọnụọgụ ahụ n'elu.",
