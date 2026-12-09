@@ -1,6 +1,8 @@
 import { SITE_OPERATOR, hasOperatorDetails } from "../site";
-import { createResendSender } from "./emailSender";
+import { timingSafeEqual } from "node:crypto";
+import { createResendBatchSender, createResendSender } from "./emailSender";
 import { readFollowConfig } from "./followConfig";
+import type { ReminderDeps } from "./reminderService";
 import type { SignupDeps } from "./signupService";
 import { createSupabaseStore } from "./subscriptionStore";
 
@@ -14,6 +16,26 @@ export function getSignupDeps(env: NodeJS.ProcessEnv = process.env): SignupDeps 
     store: config.supabase ? createSupabaseStore(config.supabase) : null,
     senders: config.email ? { email: createResendSender(config.email) } : {},
   };
+}
+
+/** Wires the reminder job to the real store and batch sender. Server-side only. */
+export function getReminderDeps(env: NodeJS.ProcessEnv = process.env): ReminderDeps {
+  const config = readFollowConfig(env);
+  return {
+    config,
+    hasOperatorDetails,
+    operatorName: SITE_OPERATOR.name,
+    store: config.supabase ? createSupabaseStore(config.supabase) : null,
+    sender: config.email ? createResendBatchSender(config.email) : null,
+  };
+}
+
+/** True if the request carries `Authorization: Bearer <secret>`. Constant-time. */
+export function hasBearerSecret(headers: Headers, secret: string | null) {
+  if (!secret) return false;
+  const given = Buffer.from(headers.get("authorization") ?? "");
+  const expected = Buffer.from(`Bearer ${secret}`);
+  return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
 /**

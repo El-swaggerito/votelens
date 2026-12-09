@@ -33,8 +33,10 @@ Next.js 16 (App Router), React 19, TypeScript strict, Tailwind v4 (design tokens
 `app/globals.css`), Jest via `next/jest`. No backend existed before Follow My Vote.
 
 - `npm run dev` · `npm run build` · `npm test` · `npm run lint` · `npx tsc --noEmit`
-- Build, tests and `/follow` were checked locally on 8 Dec 2026. The SQL migrations have NOT been
-  run against a real Postgres yet: run them on a Supabase project and try a real sign-up first.
+- Build, tests and `/follow` were checked locally on 8 Dec 2026. Later that day all three SQL migrations
+  were applied to PGlite (Postgres 16 in WASM), and their functions, privileges and RLS were exercised
+  there. They have NOT run on Supabase itself (PostgREST, real roles, concurrent cron runs): run them on a
+  Supabase project and try a real sign-up and a reminder run before launch.
 
 ## What was built (uncommitted at handoff — review, then commit)
 
@@ -60,10 +62,43 @@ Next.js 16 (App Router), React 19, TypeScript strict, Tailwind v4 (design tokens
 - `app/api/follow/route.ts` (+ `confirm/`, `unsubscribe/`) — sign-up, confirm, unsubscribe. 503 until
   `lib/site.ts` is filled AND every var in `.env.example` is set. Same 202 answer for new and
   already-active contacts (no enumeration). Never log contacts.
+- AI photo reading (Dec 2026): `lib/followmyvote/sheetReader.ts` sends a result-sheet photo to NEAR AI
+  (OpenAI-compatible, `https://cloud-api.near.ai/v1/chat/completions`, default model
+  `Qwen/Qwen3-VL-30B-A3B-Instruct`, override with `NEAR_AI_VISION_MODEL`) and validates the reply into
+  numbers + party acronyms only. `sheetReaderService.ts` + `app/api/follow/read-sheet` (20/hour per IP).
+  `components/follow/SheetPhotoButton.tsx` shrinks the photo in the browser; `ResultCheck` fills the
+  column and highlights AI-filled boxes until the voter edits them. The AI only transcribes; the
+  verdict always comes from `integrity.ts`. Photos are never stored or logged.
+  The model copies figures AND words and each summary row's printed label; code then cross-checks
+  words vs figures (`numberWords.ts`) and maps labels to boxes (`summaryFieldFor`), because Qwen3-VL
+  was seen ignoring both rules. It also flags overwritten (corrected) boxes, which are left blank,
+  and reads the polling-unit code from its four printed boxes.
+  Real-photo test, 8 Dec 2026: 5 handwritten EC8A photos (kept out of git in `test-sheets/`, with
+  `ground-truth.json`). Qwen got 88 of 90 boxes right and all 5 unit codes, at 5-8 s per photo (about
+  20 s through the dev route). One box was left blank (a shadowed figure). One was wrong: an
+  overwritten "23" read as 28, which `checkResultSheet` then flagged as a mismatch.
+  Two other NEAR models were unsuitable. Claude Sonnet ignores the JSON schema. GLM returns broken
+  JSON on 3 of 5 sheets.
+  Because misreads happen, `ResultCheck` hides WhatsApp sharing while any AI-filled box is still
+  highlighted, until the voter clicks "I've checked them against the sheet".
+  Note: box 8, "Total Number of Used Ballot Papers", is spoiled + rejected + valid, NOT votes cast,
+  so it is deliberately unmapped.
 - `app/follow/confirm` and `app/follow/unsubscribe` — pages with a button that POSTs (mail scanners
   open GET links), no-referrer + noindex.
 - `supabase/migrations/` — subscriptions table (RLS on, no policies), then double opt-in columns,
-  `follow_rate_limits`, and RPC functions with EXECUTE revoked from anon/authenticated.
+  `follow_rate_limits`, and RPC functions with EXECUTE revoked from anon/authenticated; then
+  `follow_reminder_log` (one row per sign-up + reminder, cascades on delete) with
+  `follow_claim_reminders` / `follow_release_reminders`.
+- Reminder sender (8 Dec 2026): `reminders.ts` defines 5 reminders tied to `calendar.ts`: register check
+  15-28 Dec, eve of each election, and "check your unit's result" in the week after each. The 6 Feb ones
+  skip the FCT. Wording is in `messages.ts` (`reminderMessage`): every message has a stop link and
+  one-click `List-Unsubscribe` headers, and links only to INEC domains and the site.
+  `reminderService.ts` claims 100 sign-ups at a time, sends them through Resend's batch API with an
+  Idempotency-Key, and releases the claims if Resend refuses. It stops starting batches after 45 s.
+  `app/api/follow/reminders` (GET, `Authorization: Bearer $CRON_SECRET`) runs daily at 07:00 UTC
+  (08:00 WAT) via `vercel.json`. One run sends a few thousand emails at most; anything left goes out
+  on the next day's run, inside each reminder's window. Check your Resend plan's daily quota, and use
+  a more frequent schedule or an external caller if sign-ups grow.
 - `app/privacy/page.tsx` — draft privacy notice (NDPA 2023). Retention promise: delete contacts
   after the 2027 elections, by 30 June 2027 — owner to confirm.
 - `lib/site.ts` — operator name + contact email, **empty: owner must fill in**.
@@ -88,10 +123,8 @@ Next.js 16 (App Router), React 19, TypeScript strict, Tailwind v4 (design tokens
 2. Owner fills `lib/site.ts`; set up Supabase, run migration, set env vars on Vercel.
 3. ~~Double opt-in + rate limiting~~ done for email (8 Dec 2026). WhatsApp needs a Meta Business
    sender implementing `MessageSender`, plus approved templates.
-4. Reminder sender: WhatsApp Business API or an email provider; scheduled jobs for calendar milestones.
-   Every message must say how to stop: use `createUnsubscribeToken(id)` for a
-   `/follow/unsubscribe?token=` link and a `List-Unsubscribe` header pointing at `/api/follow/unsubscribe?token=`.
-   Only send to rows with status = 'active'.
+4. ~~Reminder sender~~ done for email (8 Dec 2026). To switch it on, set `CRON_SECRET` too and
+   deploy. WhatsApp reminders still need a WhatsApp Business sender and approved templates.
 5. Legacy pages: `/register` and `/dashboard/*` are redirected to `/follow` in `next.config.ts` and the
    home page no longer links to them or shows the AI demo. Rebuild on real data or delete them
    (`lib/local-auth.ts` stores passwords in plain text).

@@ -43,3 +43,6 @@ next-env.d.ts
 
 # Allow the documented example env file
 !.env.example
+
+# Real result-sheet photos for local AI testing (may show officials' names/signatures)
+/test-sheets/

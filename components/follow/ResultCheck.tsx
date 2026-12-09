@@ -9,7 +9,10 @@ import {
   type ResultSheet,
   type ResultSource,
 } from "../../lib/followmyvote/integrity";
+import { parsePollingUnitCode } from "../../lib/followmyvote/pollingUnit";
 import { INEC_LINKS } from "../../lib/followmyvote/readiness";
+import type { SheetReading } from "../../lib/followmyvote/sheetReader";
+import { SheetPhotoButton } from "./SheetPhotoButton";
 
 const SHEET_FIELDS = [
   { key: "registeredVoters", label: "Registered voters" },
@@ -110,21 +113,107 @@ function verdictText(report: Report) {
   }
 }
 
-export function ResultCheck({ unitCode }: { unitCode: string | null }) {
+const SIDE_LABELS: Record<Side, string> = { poster: "sheet at your unit", irev: "IReV sheet" };
+
+/** What the AI filled in from one photo, shown until the voter checks it. */
+type AiNotice = { filled: number; unreadable: number; otherUnit: string | null };
+
+const rowCell = (id: number, column: Side | "party") => `row:${id}:${column}`;
+const fieldCell = (key: FieldKey, side: Side) => `field:${key}:${side}`;
+
+/** Highlight for boxes the AI filled and the voter hasn't touched yet. */
+const AI_FILLED_CLASS = "ring-2 ring-amber-400 bg-amber-50";
+
+type Props = {
+  unitCode: string | null;
+  /** True when AI photo reading is switched on (NEAR_AI_API_KEY set). */
+  photoReading: boolean;
+};
+
+export function ResultCheck({ unitCode, photoReading }: Props) {
   const [rows, setRows] = useState<PartyRow[]>(emptyRows);
   const [fields, setFields] = useState<Record<FieldKey, Pair>>(emptyFields);
   const [report, setReport] = useState<Report | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [aiFilled, setAiFilled] = useState<ReadonlySet<string>>(new Set());
+  const [aiNotices, setAiNotices] = useState<Partial<Record<Side, AiNotice>>>({});
+
+  function clearAiMark(cell: string) {
+    setAiFilled((current) => {
+      if (!current.has(cell)) return current;
+      const next = new Set(current);
+      next.delete(cell);
+      return next;
+    });
+  }
 
   function updateRow(id: number, patch: Partial<PartyRow>) {
     setRows((current) => current.map((row) => (row.id === id ? { ...row, ...patch } : row)));
+    for (const column of Object.keys(patch) as (Side | "party")[]) clearAiMark(rowCell(id, column));
     setReport(null);
   }
 
   function updateField(key: FieldKey, side: Side, value: string) {
     setFields((current) => ({ ...current, [key]: { ...current[key], [side]: value } }));
+    clearAiMark(fieldCell(key, side));
     setReport(null);
   }
+
+  /**
+   * Puts the AI's reading into one column. Figures it couldn't read stay
+   * blank (skipped by the checks, never treated as zero), and nothing the
+   * voter typed is overwritten by a blank.
+   */
+  function applyReading(side: Side, reading: SheetReading) {
+    const nextRows = rows.map((row) => ({ ...row }));
+    const marks = new Set(aiFilled);
+    let nextId = Math.max(0, ...nextRows.map((row) => row.id)) + 1;
+    let filled = 0;
+
+    for (const { party, votes } of reading.parties) {
+      let row = nextRows.find((candidate) => candidate.party.trim().toUpperCase() === party);
+      if (!row) {
+        row = nextRows.find((candidate) => !candidate.party.trim() && !candidate.poster && !candidate.irev);
+        if (!row) {
+          row = { id: nextId++, party: "", poster: "", irev: "" };
+          nextRows.push(row);
+        }
+        row.party = party;
+        marks.add(rowCell(row.id, "party"));
+      }
+      if (votes !== null) {
+        row[side] = String(votes);
+        marks.add(rowCell(row.id, side));
+        filled += 1;
+      }
+    }
+
+    const nextFields = { ...fields };
+    for (const { key } of SHEET_FIELDS) {
+      const value = reading[key];
+      if (value !== null) {
+        nextFields[key] = { ...nextFields[key], [side]: String(value) };
+        marks.add(fieldCell(key, side));
+        filled += 1;
+      }
+    }
+
+    const printed = reading.pollingUnitCode ? parsePollingUnitCode(reading.pollingUnitCode) : null;
+    const otherUnit =
+      printed?.ok && unitCode && printed.normalized !== unitCode ? printed.normalized : null;
+
+    setRows(nextRows);
+    setFields(nextFields);
+    setAiFilled(marks);
+    setAiNotices((current) => ({
+      ...current,
+      [side]: { filled, unreadable: reading.unreadableCount, otherUnit },
+    }));
+    setReport(null);
+    setFormError(null);
+  }
+
+  const aiClass = (cell: string) => (aiFilled.has(cell) ? ` ${AI_FILLED_CLASS}` : "");
 
   function addRow() {
     setRows((current) => [
@@ -138,6 +227,8 @@ export function ResultCheck({ unitCode }: { unitCode: string | null }) {
     setFields(emptyFields());
     setReport(null);
     setFormError(null);
+    setAiFilled(new Set());
+    setAiNotices({});
   }
 
   function runCheck() {
@@ -222,9 +313,48 @@ export function ResultCheck({ unitCode }: { unitCode: string | null }) {
             INEC&apos;s IReV portal
           </a>
           . Leave blank anything you can&apos;t read: a blank is skipped, not counted as zero. Type 0 for
-          a party that got no votes. The figures stay on your device.
+          a party that got no votes.{" "}
+          {photoReading
+            ? "Typed figures stay on your device. If you use a photo, it is sent to our AI provider to read and is not stored."
+            : "The figures stay on your device."}
         </p>
       </div>
+
+      {photoReading ? (
+        <div className="space-y-3 rounded-2xl bg-surface-container-low p-4">
+          <p className="text-sm font-semibold">Save typing: let AI read a photo of each sheet</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <SheetPhotoButton label="Photo of the sheet at your unit" onReading={(reading) => applyReading("poster", reading)} />
+            <SheetPhotoButton label="Photo or screenshot from IReV" onReading={(reading) => applyReading("irev", reading)} />
+          </div>
+          {(["poster", "irev"] as const).map((side) => {
+            const notice = aiNotices[side];
+            if (!notice) return null;
+            return (
+              <div key={side} className="space-y-1 rounded-xl bg-amber-50 p-3 text-sm text-amber-950" role="status">
+                <p>
+                  <strong>{`AI read ${notice.filled} figures from the ${SIDE_LABELS[side]}.`}</strong>{" "}
+                  They&apos;re highlighted. Compare each one with the sheet and correct any mistakes before
+                  you check.
+                </p>
+                {notice.unreadable > 0 ? (
+                  <p>
+                    {notice.unreadable === 1
+                      ? "1 figure couldn't be read clearly and was left blank. Type it in if you can read it."
+                      : `${notice.unreadable} figures couldn't be read clearly and were left blank. Type them in if you can read them.`}
+                  </p>
+                ) : null}
+                {notice.otherUnit ? (
+                  <p className="font-semibold text-red-800">
+                    This sheet shows polling unit {notice.otherUnit}, not your unit {unitCode}. Make sure it&apos;s the
+                    right sheet.
+                  </p>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
 
       <div className="space-y-2">
         <div className="grid grid-cols-[minmax(0,1fr)_5.5rem_5.5rem] gap-2 text-[11px] font-bold uppercase tracking-[0.08em] text-on-surface-variant sm:grid-cols-[minmax(0,1fr)_8rem_8rem]">
@@ -236,7 +366,7 @@ export function ResultCheck({ unitCode }: { unitCode: string | null }) {
         {rows.map((row, index) => (
           <div key={row.id} className="grid grid-cols-[minmax(0,1fr)_5.5rem_5.5rem] gap-2 sm:grid-cols-[minmax(0,1fr)_8rem_8rem]">
             <input
-              className="civic-input py-2.5!"
+              className={`civic-input py-2.5!${aiClass(rowCell(row.id, "party"))}`}
               aria-label={`Party ${index + 1} name`}
               placeholder="Party"
               autoCapitalize="characters"
@@ -244,14 +374,14 @@ export function ResultCheck({ unitCode }: { unitCode: string | null }) {
               onChange={(event) => updateRow(row.id, { party: event.target.value })}
             />
             <input
-              className="civic-input py-2.5!"
+              className={`civic-input py-2.5!${aiClass(rowCell(row.id, "poster"))}`}
               aria-label={`Party ${index + 1} votes at your unit`}
               inputMode="numeric"
               value={row.poster}
               onChange={(event) => updateRow(row.id, { poster: event.target.value })}
             />
             <input
-              className="civic-input py-2.5!"
+              className={`civic-input py-2.5!${aiClass(rowCell(row.id, "irev"))}`}
               aria-label={`Party ${index + 1} votes on IReV`}
               inputMode="numeric"
               value={row.irev}
@@ -271,14 +401,14 @@ export function ResultCheck({ unitCode }: { unitCode: string | null }) {
           <div key={key} className="grid grid-cols-[minmax(0,1fr)_5.5rem_5.5rem] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_8rem_8rem]">
             <span className="text-sm">{label}</span>
             <input
-              className="civic-input py-2.5!"
+              className={`civic-input py-2.5!${aiClass(fieldCell(key, "poster"))}`}
               aria-label={`${label} at your unit`}
               inputMode="numeric"
               value={fields[key].poster}
               onChange={(event) => updateField(key, "poster", event.target.value)}
             />
             <input
-              className="civic-input py-2.5!"
+              className={`civic-input py-2.5!${aiClass(fieldCell(key, "irev"))}`}
               aria-label={`${label} on IReV`}
               inputMode="numeric"
               value={fields[key].irev}
@@ -319,11 +449,30 @@ export function ResultCheck({ unitCode }: { unitCode: string | null }) {
                 photo of the posted sheet and share it with an accredited observer group.
               </p>
             ) : null}
-            {report.verdict !== "invalid-input" ? (
+            {report.verdict === "invalid-input" ? null : aiFilled.size > 0 ? (
+              // AI misreads happen on corrected figures (seen in real-photo tests), and a
+              // misread can look like a discrepancy. Nothing gets shared until a person
+              // has compared every AI-filled figure with the sheet.
+              <div className="space-y-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
+                <p>
+                  {aiFilled.size === 1
+                    ? "1 box filled in by AI is still highlighted."
+                    : `${aiFilled.size} boxes filled in by AI are still highlighted.`}{" "}
+                  Compare them with the sheet before you trust or share this result.
+                </p>
+                <button
+                  type="button"
+                  className="ghost-button px-5 py-2 text-sm font-bold"
+                  onClick={() => setAiFilled(new Set())}
+                >
+                  I&apos;ve checked them against the sheet
+                </button>
+              </div>
+            ) : (
               <button type="button" className="ghost-button px-5 py-2 text-sm font-bold" onClick={shareOnWhatsApp}>
                 Share on WhatsApp
               </button>
-            ) : null}
+            )}
           </div>
         ) : null}
       </div>

@@ -1,3 +1,8 @@
+import {
+  DEFAULT_NEAR_AI_BASE_URL,
+  DEFAULT_NEAR_AI_MODEL,
+  type NearAiConfig,
+} from "./sheetReader";
 import type { SubscriptionChannel } from "./subscription";
 
 /**
@@ -15,6 +20,10 @@ export type FollowConfig = {
    */
   siteUrl: string | null;
   email: { resendApiKey: string; from: string } | null;
+  /** AI reading of result-sheet photos. */
+  nearAi: NearAiConfig | null;
+  /** Vercel sends it as a Bearer token on scheduled calls to the reminder job. */
+  cronSecret: string | null;
 };
 
 function clean(value: string | undefined) {
@@ -42,6 +51,8 @@ export function readFollowConfig(env: NodeJS.ProcessEnv = process.env): FollowCo
   const tokenSecret = clean(env.FOLLOW_TOKEN_SECRET);
   const resendApiKey = clean(env.RESEND_API_KEY);
   const from = clean(env.FOLLOW_EMAIL_FROM);
+  const nearAiKey = clean(env.NEAR_AI_API_KEY);
+  const cronSecret = clean(env.CRON_SECRET);
 
   return {
     supabase: supabaseUrl && serviceKey ? { url: supabaseUrl, serviceKey } : null,
@@ -49,6 +60,15 @@ export function readFollowConfig(env: NodeJS.ProcessEnv = process.env): FollowCo
     tokenSecret: tokenSecret && tokenSecret.length >= 32 ? tokenSecret : null,
     siteUrl: readSiteUrl(env.SITE_URL),
     email: resendApiKey && from ? { resendApiKey, from } : null,
+    nearAi: nearAiKey
+      ? {
+          apiKey: nearAiKey,
+          model: clean(env.NEAR_AI_VISION_MODEL) ?? DEFAULT_NEAR_AI_MODEL,
+          baseUrl: DEFAULT_NEAR_AI_BASE_URL,
+        }
+      : null,
+    // Anyone who guesses it can trigger the job (which only sends what is due).
+    cronSecret: cronSecret && cronSecret.length >= 32 ? cronSecret : null,
   };
 }
 

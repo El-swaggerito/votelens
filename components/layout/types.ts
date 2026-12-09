@@ -14,15 +14,6 @@ export interface BrandingProps {
   logo?: ReactNode;
 }
 
-export interface SidebarProps {
-  isOpen: boolean;
-  onClose: () => void;
-  navigation: NavItem[];
-  branding: BrandingProps;
-  footerActions?: ReactNode;
-  userActions?: ReactNode;
-}
-
 export interface NavbarProps {
   onMenuClick?: () => void;
   branding: BrandingProps;

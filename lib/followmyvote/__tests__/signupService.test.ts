@@ -24,6 +24,8 @@ const config: FollowConfig = {
   tokenSecret: SECRET,
   siteUrl: "https://votelens.example",
   email: { resendApiKey: "re_test", from: "VoteLens <r@votelens.example>" },
+  nearAi: null,
+  cronSecret: null,
 };
 
 function fakeStore(overrides: Partial<SubscriptionStore> = {}) {

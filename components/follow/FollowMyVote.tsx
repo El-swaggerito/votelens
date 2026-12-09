@@ -11,6 +11,8 @@ import { ResultCheck } from "./ResultCheck";
 import { AlertSignup } from "./AlertSignup";
 import type { SubscriptionChannel } from "../../lib/followmyvote/subscription";
 
+const LEGACY_AUTH_KEYS = ["votelens.local-auth.users", "votelens.local-auth.session"];
+
 const UNIT_STORAGE_KEY = "votelens.follow.unit";
 
 type ValidUnit = Extract<ParsedPollingUnit, { ok: true }>;
@@ -23,10 +25,20 @@ type ValidUnit = Extract<ParsedPollingUnit, { ok: true }>;
  * phone from a shared WhatsApp link, often on slow data, and the only thing we
  * keep is the polling-unit code in this browser.
  */
-export function FollowMyVote({ reminderChannels }: { reminderChannels: SubscriptionChannel[] }) {
+type Props = {
+  reminderChannels: SubscriptionChannel[];
+  /** AI reading of result-sheet photos is switched on. */
+  photoReading: boolean;
+};
+
+export function FollowMyVote({ reminderChannels, photoReading }: Props) {
   const [unit, setUnit] = useState<ValidUnit | null>(null);
 
   useEffect(() => {
+    // The old local sign-in (removed Dec 2026) kept passwords in plain text in
+    // these keys. Clear them for anyone who used it.
+    LEGACY_AUTH_KEYS.forEach(removeStored);
+
     const saved = readStored<string | null>(UNIT_STORAGE_KEY, null);
     if (!saved) return;
     const parsed = parsePollingUnitCode(saved);
@@ -74,7 +86,7 @@ export function FollowMyVote({ reminderChannels }: { reminderChannels: Subscript
 
         <PollingUnitStep unit={unit} onChange={handleUnitChange} />
         <ReadinessChecklist />
-        <ResultCheck unitCode={unit?.normalized ?? null} />
+        <ResultCheck unitCode={unit?.normalized ?? null} photoReading={photoReading} />
         {/* Keyed by unit so a "signed up" status never carries over to a different unit. */}
         <AlertSignup
           key={unit?.normalized ?? "no-unit"}

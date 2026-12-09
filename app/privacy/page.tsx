@@ -44,8 +44,14 @@ export default function PrivacyPage() {
             result figures you type stay in your own browser.
           </li>
           <li>
+            <strong>If you use a photo to fill in result figures:</strong> the photo is sent to our AI provider,
+            which reads the figures and sends them back to your browser. VoteLens does not store the photo or the
+            figures. Photograph only the result sheet, not people.
+          </li>
+          <li>
             <strong>With reminders:</strong> your polling unit code, the email address you give us, and when you
-            agreed to this notice and confirmed it.
+            agreed to this notice and confirmed it. We also note which of the five reminders we have sent you,
+            so nobody gets one twice; that record is deleted with your contact.
           </li>
           <li>
             <strong>To stop abuse of the sign-up form:</strong> a one-way coded version of your IP address and
@@ -71,7 +77,7 @@ export default function PrivacyPage() {
       <Section title="Who handles it for us">
         <p>
           The site is hosted on Vercel. Reminder sign-ups are stored in a Supabase database. Emails are sent
-          through Resend. If we add WhatsApp reminders, we will name the provider here before any are sent.
+          through Resend. Result-sheet photos are read by an AI model through NEAR AI. If we add WhatsApp reminders, we will name the provider here before any are sent.
         </p>
       </Section>
 

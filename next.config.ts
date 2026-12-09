@@ -1,9 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // The dashboard and register pages are static mock-ups (made-up "verified"
-  // statuses, local sign-in that stores passwords in plain text). Keep them out
-  // of reach until they are rebuilt on real data; the code stays in the repo.
+  // The old dashboard and register mock-ups (made-up "verified" statuses, a
+  // local sign-in that stored passwords in plain text) were deleted. Old links
+  // and bookmarks still land somewhere useful.
   async redirects() {
     return [
       { source: "/register", destination: "/follow", permanent: false },
@@ -16,11 +16,6 @@ const nextConfig: NextConfig = {
       {
         protocol: "https",
         hostname: "lh3.googleusercontent.com",
-        pathname: "/**",
-      },
-      {
-        protocol: "https",
-        hostname: "i.pravatar.cc",
         pathname: "/**",
       },
     ],

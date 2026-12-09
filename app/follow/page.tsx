@@ -13,6 +13,7 @@ export default function FollowPage() {
   // Read on the server (at build time for this static page), so secrets stay
   // here and only the list of working channels reaches the browser.
   // Redeploy after changing reminder env vars.
-  const channels = availableChannels(readFollowConfig(), hasOperatorDetails);
-  return <FollowMyVote reminderChannels={channels} />;
+  const config = readFollowConfig();
+  const channels = availableChannels(config, hasOperatorDetails);
+  return <FollowMyVote reminderChannels={channels} photoReading={config.nearAi !== null} />;
 }

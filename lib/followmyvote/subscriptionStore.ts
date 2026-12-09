@@ -21,6 +21,17 @@ export type SubscriptionStore = {
   deleteSubscription(id: string): Promise<void>;
 };
 
+/** One active sign-up claimed for a reminder. */
+export type ReminderRecipient = { subscriptionId: string; unitCode: string; contact: string };
+
+/** What the reminder job needs (supabase/migrations/20261209000000_follow_reminders.sql). */
+export type ReminderStore = {
+  /** Marks up to `limit` sign-ups as having this reminder and returns them. */
+  claimReminders(reminderId: string, channel: string, limit: number): Promise<ReminderRecipient[]>;
+  /** Undoes claims whose message wasn't sent, so a later run retries them. */
+  releaseReminders(reminderId: string, subscriptionIds: string[]): Promise<void>;
+};
+
 export class StoreError extends Error {
   constructor(operation: string, status: number) {
     // Status only: a response body could echo a contact back into our logs.
@@ -29,7 +40,10 @@ export class StoreError extends Error {
   }
 }
 
-export function createSupabaseStore(config: { url: string; serviceKey: string }): SubscriptionStore {
+export function createSupabaseStore(config: {
+  url: string;
+  serviceKey: string;
+}): SubscriptionStore & ReminderStore {
   const headers = {
     apikey: config.serviceKey,
     Authorization: `Bearer ${config.serviceKey}`,
@@ -77,6 +91,34 @@ export function createSupabaseStore(config: { url: string; serviceKey: string })
         p_max_age_hours: maxAgeHours,
       });
       return typeof unitCode === "string" ? unitCode : null;
+    },
+
+    async claimReminders(reminderId, channel, limit) {
+      const rows = await rpc<unknown>("follow_claim_reminders", {
+        p_reminder_id: reminderId,
+        p_channel: channel,
+        p_limit: limit,
+      });
+      if (!Array.isArray(rows)) throw new Error("Unexpected reminder claim from Supabase");
+      return rows.flatMap((row: Record<string, unknown>) =>
+        typeof row?.subscription_id === "string" &&
+        typeof row.unit_code === "string" &&
+        typeof row.contact === "string"
+          ? [{ subscriptionId: row.subscription_id, unitCode: row.unit_code, contact: row.contact }]
+          : [],
+      );
+    },
+
+    async releaseReminders(reminderId, subscriptionIds) {
+      if (subscriptionIds.length === 0) return;
+      const response = await fetch(`${config.url}/rest/v1/rpc/follow_release_reminders`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ p_reminder_id: reminderId, p_subscription_ids: subscriptionIds }),
+        cache: "no-store",
+      });
+      // A void function answers 204 (or 200 with null): don't parse the body.
+      if (!response.ok) throw new StoreError("follow_release_reminders", response.status);
     },
 
     async deleteSubscription(id) {
